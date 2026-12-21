@@ -17,3 +17,10 @@ pub fn sample()->(tempfile::TempDir,Session){
  let e=std::fs::read_dir(s.root().join("Maps")).unwrap().next().unwrap().unwrap();std::fs::write(e.path(),b"{}").unwrap();assert!(Session::open(s.path).is_err());
 }
 
+#[test]fn demo_logic(){
+ let (_dir,s)=sample();let p=&s.project;let a=crate::analysis::analyze(p,s.root());assert!(a.issues.iter().all(|v|serde_json::to_value(v).unwrap()["level"]!="Error"));
+ let mut balance=p.entities.iter().find(|e|e.name=="Balance").unwrap().clone();
+ assert!(crate::analysis::simulate(&balance,"Purchase").unwrap().contains("50 → 40"));balance.fields[0].value="9".into();
+ assert!(crate::analysis::simulate(&balance,"Purchase").unwrap().contains("9 → 9"));
+ let mut broken=p.clone();broken.entities.retain(|e|e.name!="Inventory");assert!(crate::analysis::analyze(&broken,s.root()).issues.len()>a.issues.len()-1);
+}
