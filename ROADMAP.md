@@ -9,3 +9,4 @@ Acceptance follows the Concept Demo workflow. Record limitations and test result
 Storage milestone passed roundtrip and guard tests (Unicode, revision restore, stale writer, traversal, cycles, corruption).
 Core milestone verified demo diagnostics, broken references and numeric rule simulation in Rust. Vue editor components type-checked pending shell assembly.
 Editors milestone passed Playwright creation, typed properties, UUID link after rename and instance undo/redo tests with a browser IPC fixture.
+Formal milestone tested unavailability and stale evidence. Native Linux proofs require an external trusted image.
