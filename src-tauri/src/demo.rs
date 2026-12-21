@@ -13,16 +13,8 @@ fn number(name: &str, value: &str) -> Field {
         ..Default::default()
     }
 }
-fn place(
-    target: Option<Uuid>,
-    kind: &str,
-    label: &str,
-    x: f64,
-    y: f64,
-    w: f64,
-    h: f64,
-    color: &str,
-) -> Item {
+fn place(target: Option<Uuid>, kind: &str, label: &str, bounds: [f64; 4], color: &str) -> Item {
+    let [x, y, w, h] = bounds;
     Item {
         id: Uuid::new_v4(),
         target,
@@ -111,59 +103,50 @@ pub fn populate(p: &mut Project, root: &Path) -> Result<()> {
     inv.rt="#[total]\npub fn insert(count: u8) -> u8\n    requires { count < 8 }\n    ensures { result < 9 }\n{ count + 1 }".into();
     wallet.rt="#[total]\npub fn spend(coins: u8) -> u8\n    requires { 9 < coins }\n    ensures { result + 10 ≡ coins }\n{ coins - 10 }".into();
     map.items = vec![
-        place(None, "Zone", "MARKET", 80., 80., 560., 360., "#395b50"),
+        place(None, "Zone", "MARKET", [80., 80., 560., 360.], "#395b50"),
         place(
             Some(shop.id),
             "Instance",
             "Shop",
-            360.,
-            160.,
-            160.,
-            100.,
+            [360., 160., 160., 100.],
             "#f2cd65",
         ),
         place(
             Some(player.id),
             "Spawn",
             "Player",
-            160.,
-            300.,
-            86.,
-            52.,
+            [160., 300., 86., 52.],
             "#8cccf2",
         ),
     ];
     screen.items = vec![
-        place(None, "Container", "", 120., 60., 480., 360., "#343238"),
+        place(None, "Container", "", [120., 60., 480., 360.], "#343238"),
         place(
             None,
             "Text",
             "MARKET  /  01",
-            160.,
-            100.,
-            160.,
-            44.,
+            [160., 100., 160., 44.],
             "#ffdc7e",
         ),
-        place(Some(art.id), "Image", "", 160., 180., 120., 120., "#f2cd65"),
+        place(
+            Some(art.id),
+            "Image",
+            "",
+            [160., 180., 120., 120.],
+            "#f2cd65",
+        ),
         place(
             Some(key.id),
             "Button",
             "Brass key    ·    10",
-            320.,
-            200.,
-            220.,
-            60.,
+            [320., 200., 220., 60.],
             "#f2cd65",
         ),
         place(
             Some(wallet.id),
             "Progress",
             "Coins",
-            320.,
-            300.,
-            220.,
-            12.,
+            [320., 300., 220., 12.],
             "#8cccf2",
         ),
     ];

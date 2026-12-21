@@ -76,6 +76,7 @@ pub fn digest(data: &[u8]) -> String {
 }
 pub fn check(p: &Project) -> Result<()> {
     ensure!(!p.meta.name.trim().is_empty(), "Project name required");
+    let lookup: std::collections::HashMap<_, _> = p.entities.iter().map(|e| (e.id, e)).collect();
     let mut ids = HashSet::from([p.meta.id, Uuid::nil()]);
     ensure!(!p.meta.id.is_nil(), "Invalid project");
     for e in &p.entities {
@@ -90,7 +91,7 @@ pub fn check(p: &Project) -> Result<()> {
         let mut parent = e.parent;
         while let Some(id) = parent {
             ensure!(seen.insert(id), "Category cycle");
-            let c = p.get(id).context("Missing parent")?;
+            let c = lookup.get(&id).context("Missing parent")?;
             ensure!(c.kind == "Category", "Invalid category");
             parent = c.parent
         }
@@ -183,6 +184,10 @@ impl Session {
             fs::create_dir_all(root.join(dir))?
         }
         fs::write(root.join(".gitignore"), ".ecb-cache/\n")?;
+        fs::write(
+            root.join(".gitattributes"),
+            "*.json -text\n*.ecb -text\nAssets/Files/** -text\n",
+        )?;
         if p.meta.template == "Concept Demo" {
             crate::demo::populate(&mut p, &root)?
         } else if p.meta.template != "Blank" {

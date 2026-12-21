@@ -2,15 +2,15 @@
 name="energy-concept-builder"
 version="0.1.0"
 edition="2024"
-authors=["Suharik Studios"]
+authors= ["Suharik Studios"]
 [build-dependencies]
-tauri-build="2"
+tauri-build= { version = "2", features = [] }
 [dependencies]
-tauri="2"
+tauri= { version = "2", features = [] }
 rfd="0.17"
-serde={version="1",features=["derive"]}
+serde= {version="1",features= ["derive"] }
 serde_json="1"
-uuid={version="1",features=["v4","serde"]}
+uuid= {version="1",features= ["v4", "serde"] }
 tempfile="3"
 sha2="0.10"
 base64="0.22"

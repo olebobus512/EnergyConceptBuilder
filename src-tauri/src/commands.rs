@@ -30,28 +30,53 @@ fn handle(op: &str, a: Value, data: &Path) -> Result<Value> {
     let arg = |k: &str| a[k].as_str().unwrap_or_default();
     match op {
         "startup" => {
- static SEEN: std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
- let cli:Vec<_>=std::env::args_os().collect();
- if !SEEN.swap(true,std::sync::atomic::Ordering::SeqCst)&&cli.len()==3&&cli[1]=="--open"{
- return remember(data,Session::open(fs::canonicalize(&cli[2])?)?)
- }
- return Ok(Value::Null)
- }
- "recent" => {
+            static SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            let cli: Vec<_> = std::env::args_os().collect();
+            if !SEEN.swap(true, std::sync::atomic::Ordering::SeqCst)
+                && cli.len() == 3
+                && cli[1] == "--open"
+            {
+                return remember(data, Session::open(std::path::absolute(&cli[2])?)?);
+            }
+            return Ok(Value::Null);
+        }
+        "recent" => {
             return Ok(Value::Array(
                 recent(data)
                     .iter()
                     .filter_map(|path| {
                         let m: Value = serde_json::from_slice(&read(path, 16 << 20).ok()?).ok()?;
                         let meta: Meta = from_value(m["meta"].clone()).ok()?;
-                        Some(json!({"path":path,"meta":meta,"modified":m["modified"]}))
+                        let cover = meta.cover.and_then(|id| {
+                            let root = path.parent()?;
+                            let prefix = format!("Assets/{id}-");
+                            let rel = m["records"]
+                                .as_array()?
+                                .iter()
+                                .filter_map(|v| v.as_str())
+                                .find(|r| r.starts_with(&prefix))?;
+                            let record = read(&safe(root, rel).ok()?, 1 << 20).ok()?;
+                            let e: Entity = serde_json::from_slice(&record).ok()?;
+                            let file = safe(root, &e.file).ok()?;
+                            if file.metadata().ok()?.len() > 1 << 20 {
+                                return None;
+                            }
+                            assets::preview(root, &e)
+                                .ok()
+                                .filter(|s| s.starts_with("data:image/"))
+                        });
+                        Some(
+                            json!({"path":path,"meta":meta,"modified":m["modified"],"cover":cover}),
+                        )
                     })
                     .collect(),
             ));
         }
         "folder" => {
             let dir = rfd::FileDialog::new().pick_folder();
-            if dir.is_some(){*BASE.lock().unwrap() = dir.clone();}
+            if dir.is_some() {
+                *BASE.lock().unwrap() = dir.clone();
+            }
             return Ok(to_value(dir)?);
         }
         "create" => {
@@ -89,6 +114,15 @@ fn handle(op: &str, a: Value, data: &Path) -> Result<Value> {
                 p.meta.id = uuid::Uuid::new_v4();
                 p.meta.name.push_str(" - Copy");
                 p.meta.template = "Blank".into();
+                for e in &p.entities {
+                    if !e.file.is_empty() {
+                        ensure!(
+                            safe(s.root(), &e.file)?.is_file(),
+                            "Missing resource {}",
+                            e.name
+                        )
+                    }
+                }
                 let dest = Session::create(&dir, p)?;
                 for e in &s.project.entities {
                     if !e.file.is_empty() {

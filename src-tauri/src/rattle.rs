@@ -154,7 +154,7 @@ fn check(e: &Entity, image: &str) -> Result<(&'static str, String)> {
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges",
             "--pids-limit=512",
-            "--memory=8g",
+            "--memory=16g",
             "--cpus=4",
             "--mount",
             &mount,

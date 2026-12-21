@@ -27,7 +27,8 @@ record!(Meta {
     platforms: String,
     mode: String,
     units: String,
-    template: String
+    template: String,
+    cover: Option<Uuid>
 });
 record!(Field {
     id: Uuid,

@@ -73,7 +73,15 @@ fn demo_logic() {
     );
     let mut broken = p.clone();
     broken.entities.retain(|e| e.name != "Inventory");
-    assert!(crate::analysis::analyze(&broken,s.root()).issues.iter().any(|i|serde_json::to_value(i).unwrap()["message"].as_str().unwrap().contains("Broken")));
+    assert!(
+        crate::analysis::analyze(&broken, s.root())
+            .issues
+            .iter()
+            .any(|i| serde_json::to_value(i).unwrap()["message"]
+                .as_str()
+                .unwrap()
+                .contains("Broken"))
+    );
 }
 #[test]
 fn package_mcp_assets_and_proofs() {
@@ -118,12 +126,11 @@ fn package_mcp_assets_and_proofs() {
             && export.join(&p.entities.last().unwrap().file).exists()
     );
     assert!(
-        crate::mcp::call(&s, "get_references", &serde_json::json!({"id":id}))
+        !crate::mcp::call(&s, "get_references", &serde_json::json!({"id":id}))
             .unwrap()
             .as_array()
             .unwrap()
-            .len()
-            > 0
+            .is_empty()
     );
     assert!(crate::mcp::call(&s, "write", &serde_json::json!({})).is_err());
 }
@@ -136,6 +143,7 @@ fn release_demo() {
             id: Uuid::new_v4(),
             name: "Concept Demo".into(),
             template: "Concept Demo".into(),
+            cover: None,
             dimension: "2D".into(),
             engine: "Engine Independent".into(),
             units: "m".into(),
