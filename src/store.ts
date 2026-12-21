@@ -29,8 +29,8 @@ export function restore(s:string){skip=true;project.value=JSON.parse(s);last=s;s
 export function undo(){const s=prev.value.pop();if(s){future.value.push(last);restore(s)}}
 export function redo(){const s=future.value.pop();if(s){prev.value.push(last);restore(s)}}
 export function load(result:Opened){
- ui.path=result.path;ui.tabs=[];ui.active='';ui.selected=[];ui.logs=[];ui.dialog='';ui.search='';ui.tab='Content';reports.value=[]
- prev.value=[];future.value=[];saved.value=JSON.stringify(result.project);restore(saved.value);select(all.value.find(e=>e.kind==='Map')?.id||all.value[0]?.id||'');log(result.path)
+ copied=[];hasCopy.value=false;ui.item='';ui.path=result.path;ui.tabs=[];ui.active='';ui.selected=[];ui.logs=[];ui.dialog='';ui.search='';ui.tab='Content';reports.value=[]
+ prev.value=[];future.value=[];restore(JSON.stringify(result.project));saved.value=snapshot();select(all.value.find(e=>e.kind==='Map')?.id||all.value[0]?.id||'');log(result.path)
 }
 export async function analyze(){
  const p=project.value;if(!p)return;const n=++seq
@@ -70,4 +70,3 @@ export function paste(){
 export function remove(){boundary();const ids=ui.selected;for(const e of all.value){if(e.parent&&ids.includes(e.parent))e.parent=null}project.value!.entities=all.value.filter(e=>!ids.includes(e.id));for(const id of ids)closeTab(id);ui.selected=[];ui.dialog=''}
 export async function importFiles(){const list=await api.assets();if(list.length){boundary();all.value.push(...list);panel('Content');select(list[0].id)}}
 export function place(item:Item){boundary();current.value?.items.push(item);ui.item=item.id;touch();prefs.inspector=true}
-

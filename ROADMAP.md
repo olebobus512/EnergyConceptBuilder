@@ -10,3 +10,4 @@ Storage milestone passed roundtrip and guard tests (Unicode, revision restore, s
 Core milestone verified demo diagnostics, broken references and numeric rule simulation in Rust. Vue editor components type-checked pending shell assembly.
 Editors milestone passed Playwright creation, typed properties, UUID link after rename and instance undo/redo tests with a browser IPC fixture.
 Formal milestone tested unavailability and stale evidence. Native Linux proofs require an external trusted image.
+Context milestone tested asset package export and read-only MCP queries. First release supports Git snapshots, local assignees, comments and restore.

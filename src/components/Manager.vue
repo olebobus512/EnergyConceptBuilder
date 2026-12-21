@@ -7,7 +7,7 @@ import {task,ui,load} from '../store'
 import Blueprint from './Blueprint.vue'
 const recents=ref<Recent[]>([]),search=ref(''),base=ref(''),meta=reactive(emptyMeta())
 const filtered=computed(()=>recents.value.filter(r=>(r.meta.name+r.meta.engine+r.path).toLowerCase().includes(search.value.toLowerCase())))
-onMounted(()=>task(async()=>recents.value=await api.recent()))
+onMounted(()=>task(async()=>{const result=await api.startup();if(result)load(result);else recents.value=await api.recent()}))
 function open(path?:string,copy=false){task(async()=>{const r=await api.open(path,copy);if(r)load(r)})}
 function start(demo=false){Object.assign(meta,emptyMeta(),{engine:prefs.engine},demo?{name:'Concept Demo',description:'Inventory, market and purchase rules',template:'Concept Demo',genre:'Adventure',dimension:'2D'}:{});profile();ui.dialog='new'}
 function profile(){meta.units=meta.engine==='Unreal Engine'?'cm':meta.engine==='GameMaker'?'px':'m'}

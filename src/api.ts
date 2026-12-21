@@ -2,7 +2,7 @@ import {invoke} from '@tauri-apps/api/core'
 import type {Meta,Recent,Opened,Project,Analysis,Entity,Report} from './types'
 const call=<T>(op:string,args:object={})=>invoke<T>('request',{op,args})
 export const api={
- recent:()=>call<Recent[]>('recent'),
+ startup:()=>call<Opened|null>("startup"),recent:()=>call<Recent[]>('recent'),
  folder:()=>call<string|null>('folder'),
  create:(meta:Meta,base:string)=>call<Opened|null>('create',{meta,base}),
  open:(path?:string,copy=false)=>call<Opened|null>('open',{path,copy}),
