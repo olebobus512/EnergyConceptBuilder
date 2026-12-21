@@ -1,0 +1,2 @@
+Keep all code inside Source (this repository). Place the built Windows executable in sibling релиз. After a release clean generated build caches and push to GitHub. Never clean user projects.
+Run npm ci, npm test, npm run build, cargo test --manifest-path src-tauri/Cargo.toml and npm run tauri build -- --no-bundle. Keep format changes versioned. Never run project scripts or infer proof status from tests.
