@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isDrawing, canFill, nodes } from "../drawing";
 import { placementMenu, inspectMenu, entityMenu } from "../menus";
 import { ref } from "vue";
 import {
@@ -66,17 +67,16 @@ function toggleAsset(id: string) {
     </div>
     <div v-if="e" class="scroll pad stack" :key="item?.id || e.id">
       <template v-if="item">
-        <strong>{{ item.kind }}</strong><input
-          v-model="item.label"
-          :placeholder="t('Name')"
-        />
-        <select v-model="item.target">
+        <strong>{{
+          isDrawing(item) ? t(item.properties.shape) : item.kind
+        }}</strong><input v-model="item.label" :placeholder="t('Name')" />
+        <select v-if="!isDrawing(item)" v-model="item.target">
           <option :value="null">—</option>
           <option v-for="v in all" :value="v.id">{{ v.name }}</option>
         </select>
         <div class="form">
           <label v-for="k in dims"
-            >{{ k
+            >{{ k === "angle" ? t("Angle") : k
             }}<input
               type="number"
               :min="['w', 'h'].includes(k) ? 1 : undefined"
@@ -91,22 +91,77 @@ function toggleAsset(id: string) {
             >{{ t("Color") }}<input type="color" v-model="item.color"
           /></label>
         </div>
-        <label>{{ t("Layer / Floor") }}<input v-model="item.layer" /></label
-        ><strong>{{ t("Overrides") }}</strong
-        ><label v-for="(_, k) in item.properties"
-          >{{ k }}<input v-model="item.properties[k]"
-        /></label>
-        <div class="row">
-          <input class="grow" v-model="key" :placeholder="t('Name')" /><button
-            :disabled="!key || key in item.properties"
-            @click="
-              item.properties[key] = '';
-              key = '';
-            "
+        <label>{{ t("Layer / Floor") }}<input v-model="item.layer" /></label>
+        <section class="stack drawProperties" v-if="isDrawing(item)">
+          <label
+            >{{ t("Stroke width") }} · {{ item.properties.size }} px<input
+              type="range"
+              min="1"
+              max="80"
+              v-model="item.properties.size"
+          /></label>
+          <label
+            >{{ t("Paint opacity") }} · {{ item.properties.opacity }}%<input
+              type="range"
+              min="1"
+              max="100"
+              v-model="item.properties.opacity"
+          /></label>
+          <label v-if="item.properties.shape === 'Rectangle'"
+            >{{ t("Corner radius") }} · {{ item.properties.radius }} px<input
+              type="range"
+              min="0"
+              max="160"
+              v-model="item.properties.radius"
+          /></label>
+          <label
+            class="row"
+            v-if="item.properties.shape === 'Vector' && nodes(item).length >= 3"
+            ><input
+              type="checkbox"
+              true-value="true"
+              false-value="false"
+              v-model="item.properties.closed"
+            />{{ t("Closed path") }}</label
           >
-            <Icon name="plus" />
+          <label
+            class="row"
+            v-if="
+              canFill(item.properties.shape) &&
+              (item.properties.shape !== 'Vector' ||
+                item.properties.closed === 'true')
+            "
+            ><input
+              type="checkbox"
+              true-value="true"
+              false-value="false"
+              v-model="item.properties.filled"
+            />{{ t("Fill") }}</label
+          >
+          <button
+            v-if="item.properties.cuts"
+            @click="delete item.properties.cuts"
+          >
+            <Icon name="reset" />{{ t("Restore erased areas") }}
           </button>
-        </div>
+        </section>
+        <template v-else
+          ><strong>{{ t("Overrides") }}</strong
+          ><label v-for="(_, k) in item.properties"
+            >{{ k }}<input v-model="item.properties[k]"
+          /></label>
+          <div class="row">
+            <input class="grow" v-model="key" :placeholder="t('Name')" /><button
+              :disabled="!key || key in item.properties"
+              @click="
+                item.properties[key] = '';
+                key = '';
+              "
+            >
+              <Icon name="plus" />
+            </button>
+          </div>
+        </template>
         <button
           class="danger"
           @click="
@@ -275,3 +330,13 @@ function toggleAsset(id: string) {
     </div>
   </div>
 </template>
+<style scoped>
+.drawProperties {
+  flex: none;
+  gap: 6px;
+  margin-block: 6px 10px;
+}
+.drawProperties input[type="range"] {
+  width: 100%;
+}
+</style>

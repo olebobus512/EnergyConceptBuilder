@@ -14,6 +14,9 @@ import { prefs, t } from "../preferences";
 import { uid, type Item } from "../types";
 import { placementMenu } from "../menus";
 import { command as c, showMenu } from "../contextMenu";
+import { useDrawing } from "../useDrawing";
+import { tools as paintTools, isDrawing, canFill, type Tool } from "../drawing";
+import Drawing from "./Drawing.vue";
 import Media from "./Media.vue";
 defineProps<{ unit: string }>();
 const isUi = computed(() => e.value?.kind === "UI");
@@ -56,6 +59,58 @@ const stage = ref<HTMLElement>(),
   w = computed(() => Number(size.value.split("×")[0])),
   h = computed(() => Number(size.value.split("×")[1]));
 const layers = computed(() => [...new Set(e.value?.items.map((i) => i.layer))]);
+const plane = ref<HTMLElement>();
+const art = useDrawing(stage, plane, preview, layer, view, zoom);
+const { mode, paint, rubber, points, cursor, active, draft, masks } = art;
+const drawings = art.visible;
+function pickDrawing(id: string) {
+  art.choose("Select");
+  ui.item = id;
+  if (id) prefs.inspector = true;
+}
+function doubleClick(ev: MouseEvent) {
+  if (active.value) {
+    if (mode.value === "Vector" && points.value.length >= 2) art.commit();
+  } else if (ev.target === stage.value) add(ev);
+}
+function drawingMenu(ev: MouseEvent) {
+  showMenu(ev, t("Drawing"), [
+    ...(mode.value === "Vector"
+      ? [
+          c(
+            "Finish path",
+            "check",
+            () => art.commit(),
+            points.value.length < 2,
+            "Enter",
+          ),
+          c(
+            "Close path",
+            "Vector",
+            () => art.commit(true),
+            points.value.length < 3,
+          ),
+          null,
+        ]
+      : []),
+    ...Object.entries(paintTools).map(([k, key]) =>
+      c(
+        k,
+        k === mode.value ? "check" : k,
+        () => art.choose(k as Tool),
+        false,
+        key,
+      ),
+    ),
+    null,
+    c(
+      "Snap to grid",
+      prefs.snap ? "check" : "grid",
+      () => (prefs.snap = !prefs.snap),
+    ),
+    c("Fit", "fit", fit),
+  ]);
+}
 let autoFit = true;
 function fit() {
   autoFit = true;
@@ -101,6 +156,7 @@ const point = (ev: MouseEvent) => {
   return [(ev.clientX - r.left) / z, (ev.clientY - r.top) / z];
 };
 function wheel(ev: WheelEvent) {
+  if (art.pointer.value !== undefined) return;
   autoFit = false;
   const [a, b] = point(ev),
     next = Math.min(
@@ -116,6 +172,7 @@ function snap(n: number) {
 }
 function add(ev?: MouseEvent, id = source.value) {
   if (preview.value) return;
+  if (active.value) art.choose("Select");
   const def = get(id),
     kind = def?.kind === "Asset" ? "Image" : tool.value;
   if (kind === "Instance" && !def) {
@@ -144,7 +201,11 @@ function add(ev?: MouseEvent, id = source.value) {
 let drag:
   { a: number; b: number; x: number; y: number; item?: Item } | undefined;
 function down(ev: PointerEvent, item?: Item) {
-  if (ev.button !== 0 || (preview.value && item)) return;
+  if (ev.button === 1) {
+    item = undefined;
+    ev.preventDefault();
+  } else if (ev.button !== 0 || (preview.value && item) || art.begin(ev))
+    return;
   const [a, b] = point(ev);
   boundary();
   ui.item = item?.id || "";
@@ -158,7 +219,10 @@ function move(ev: PointerEvent) {
     Math.round((mx - x.value) / zoom.value),
     Math.round((my - y.value) / zoom.value),
   ];
-  if (!drag) return;
+  if (!drag) {
+    art.update(ev);
+    return;
+  }
   const [a, b] = point(ev),
     d = drag;
   if (d.item) {
@@ -178,23 +242,37 @@ function shift(delta: number) {
   boundary();
   arr.splice(Math.max(i + delta, 0), 0, ...arr.splice(i, 1));
 }
-let copied: Item | undefined;
+
 function instanceMenu(ev: MouseEvent, item: Item) {
+  if (active.value) return drawingMenu(ev);
   if (preview.value) return stageMenu(ev);
-  placementMenu(ev, item, () => {
-    copied = { ...item, properties: { ...item.properties } };
-  });
+  placementMenu(ev, item, () => art.copyItem(item));
 }
 function stageMenu(ev: MouseEvent) {
+  if (active.value) return drawingMenu(ev);
   const addType = (type: string) => {
     tool.value = type;
     add(ev, "");
   };
   const [a, b] = point(ev);
-  const sourceItem = copied;
+  const sourceItem = art.copied;
   const entries = preview.value
     ? []
     : [
+        ...(isUi.value
+          ? [
+              c("Brush", "Brush", () => art.choose("Brush"), false, "B"),
+              c("Vector", "Vector", () => art.choose("Vector"), false, "P"),
+              c(
+                "Rectangle",
+                "Rectangle",
+                () => art.choose("Rectangle"),
+                false,
+                "R",
+              ),
+              null,
+            ]
+          : []),
         ...(sourceItem
           ? [
               c("Paste here", "paste", () =>
@@ -282,16 +360,115 @@ function stageMenu(ev: MouseEvent) {
       </div>
     </div>
     <div
+      v-if="isUi && !preview"
+      class="toolbar paintBar"
+      @contextmenu="drawingMenu"
+    >
+      <div class="connected paintTools">
+        <button
+          v-for="(hotkey, k) in paintTools"
+          :key="k"
+          :data-tool="k"
+          :aria-label="t(k)"
+          :aria-pressed="mode === k"
+          :class="{ active: mode === k }"
+          :title="t(k) + ' · ' + hotkey"
+          @click="art.choose(k)"
+        >
+          <Icon :name="k" :size="17" />
+        </button>
+      </div>
+      <span class="separator" />
+      <strong>{{ t(mode) }}</strong>
+      <template v-if="mode === 'Select'">
+        <select
+          v-if="drawings.length"
+          :value="drawings.some((i) => i.id === ui.item) ? ui.item : ''"
+          :title="t('Select drawing')"
+          @change="pickDrawing(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">{{ t("Select drawing") }}</option>
+          <option v-for="(i, n) in drawings" :key="i.id" :value="i.id">
+            {{ n + 1 }} · {{ i.label }}
+          </option>
+        </select>
+      </template>
+      <template v-else-if="mode === 'Eraser'">
+        <input
+          type="range"
+          min="2"
+          max="150"
+          v-model.number="rubber"
+          :aria-label="t('Eraser size')"
+        />
+        <span>{{ rubber }} px</span><small>{{ t("Drawings only") }}</small>
+      </template>
+      <template v-else>
+        <input
+          type="color"
+          v-model="paint.color"
+          :aria-label="t('Color')"
+          :title="t('Color')"
+        />
+        <input
+          type="range"
+          min="1"
+          max="80"
+          v-model.number="paint.size"
+          :title="t('Stroke width')"
+          :aria-label="t('Stroke width')"
+        />
+        <span>{{ paint.size }} px</span>
+        <button
+          v-if="canFill(mode)"
+          :class="{ active: paint.filled }"
+          @click="paint.filled = !paint.filled"
+          :aria-pressed="paint.filled"
+          :title="t('Fill')"
+        >
+          <Icon name="Fill" :size="15" />{{ t("Fill") }}
+        </button>
+        <template v-if="mode === 'Vector'">
+          <button
+            class="soft"
+            :disabled="points.length < 2"
+            @click="art.commit()"
+          >
+            {{ t("Finish path") }}
+          </button>
+          <button :disabled="points.length < 3" @click="art.commit(true)">
+            {{ t("Close path") }}
+          </button>
+        </template>
+        <small class="hint" v-if="mode === 'Vector'">{{
+          t("Click to add points · Enter to finish")
+        }}</small>
+        <small v-else-if="mode !== 'Brush'" class="hint">{{
+          t("Drag to draw · Shift to constrain · Alt to ignore grid")
+        }}</small>
+      </template>
+    </div>
+    <div
       class="stage grow"
+      tabindex="-1"
+      :class="{ drawing: active }"
       @contextmenu="stageMenu"
-      @pointerleave="pointer = []"
+      @pointerleave="
+        pointer = [];
+        if (art.pointer.value === undefined) cursor = undefined;
+      "
       dir="ltr"
       ref="stage"
       @wheel.prevent="wheel"
       @pointerdown="down($event)"
       @pointermove="move"
-      @lostpointercapture="drag = undefined"
-      @dblclick.self="add($event)"
+      @pointerup="art.end"
+      @pointercancel="art.lost"
+      @lostpointercapture="
+        drag = undefined;
+        art.lost($event);
+      "
+      @dblclick="doubleClick"
       @dragover.prevent
       @drop.prevent="add($event, $event.dataTransfer?.getData('text/ecb'))"
     >
@@ -306,6 +483,7 @@ function stageMenu(ev: MouseEvent) {
       </div>
       <div
         class="plane"
+        ref="plane"
         :class="{ screen: isUi, preview }"
         :style="{
           width: w + 'px',
@@ -320,7 +498,7 @@ function stageMenu(ev: MouseEvent) {
           :key="i.id"
           class="placement"
           @contextmenu="instanceMenu($event, i)"
-          :class="[i.kind, { chosen: ui.item === i.id && !preview }]"
+          :class="[i.kind, { chosen: ui.item === i.id && !preview && !active }]"
           :style="{
             left: i.x + 'px',
             top: i.y + 'px',
@@ -337,8 +515,16 @@ function stageMenu(ev: MouseEvent) {
             select(i.target)
           "
         >
+          <Drawing
+            v-if="isDrawing(i)"
+            :item="art.display(i)"
+            :cut="masks.get(i.id)"
+            :zoom="zoom"
+            :edit="ui.item === i.id && !active && !preview"
+            @node="(ev, index) => art.node(ev, i, index)"
+          />
           <Media
-            v-if="i.kind === 'Image' && get(i.target)?.kind === 'Asset'"
+            v-else-if="i.kind === 'Image' && get(i.target)?.kind === 'Asset'"
             :asset="get(i.target)!"
             thumb
           />
@@ -361,6 +547,42 @@ function stageMenu(ev: MouseEvent) {
             />{{ i.label }}</template
           >
         </div>
+        <div
+          v-if="draft"
+          class="draft"
+          :style="{
+            left: draft.x + 'px',
+            top: draft.y + 'px',
+            width: draft.w + 'px',
+            height: draft.h + 'px',
+          }"
+        >
+          <Drawing :item="draft" :zoom="zoom" draft />
+        </div>
+        <svg v-if="active" class="guides" width="100%" height="100%">
+          <template v-if="mode === 'Vector'">
+            <circle
+              v-for="(p, n) in points"
+              :key="n"
+              :cx="p[0]"
+              :cy="p[1]"
+              :r="(n ? 4 : 6) / zoom"
+              :stroke-width="1.5 / zoom"
+              fill="var(--panel)"
+              stroke="var(--accent)"
+            />
+          </template>
+          <circle
+            v-if="cursor && (mode === 'Brush' || mode === 'Eraser')"
+            :cx="cursor[0]"
+            :cy="cursor[1]"
+            :r="(mode === 'Brush' ? paint.size : rubber) / 2"
+            stroke="white"
+            :stroke-width="1 / zoom"
+            fill="none"
+            style="filter: drop-shadow(0 0 1px #000)"
+          />
+        </svg>
       </div>
     </div>
     <div class="toolbar wrap">
@@ -392,3 +614,76 @@ function stageMenu(ev: MouseEvent) {
     </div>
   </div>
 </template>
+<style scoped>
+.paintBar {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.83rem;
+}
+.paintBar small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.paintBar strong {
+  font-weight: 550;
+  margin-inline-end: 5px;
+}
+.paintBar .hint {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+.paintBar select {
+  max-width: 155px;
+}
+.canvas .paintBar .paintTools button {
+  padding: 4px 8px;
+  min-width: 30px;
+  justify-content: center;
+}
+.canvas .toolbar.paintBar input[type="color"] {
+  padding: 2px;
+  width: 31px !important;
+  height: 26px;
+}
+.canvas .toolbar.paintBar input[type="range"] {
+  width: 82px !important;
+}
+.stage:focus {
+  outline: none;
+}
+.preview :deep(.Drawing .ink) {
+  pointer-events: none;
+}
+.stage.drawing,
+.drawing :deep(.placement) {
+  cursor: crosshair;
+}
+.placement.Drawing {
+  border: 0;
+  background: none;
+  pointer-events: none;
+  border-radius: 0;
+}
+.draft,
+.guides {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+.guides {
+  inset: 0;
+}
+@container (max-width:620px) {
+  .paintBar strong,
+  .paintBar small {
+    display: none;
+  }
+  .canvas .paintBar .paintTools button {
+    padding: 4px 5px;
+    min-width: 25px;
+  }
+}
+</style>

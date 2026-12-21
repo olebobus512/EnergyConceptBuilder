@@ -233,3 +233,118 @@ test("Context menu targets, actions, keyboard, clipboard fields and canvas", asy
   await expect(menu).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+test("UI drawing, partial eraser, node editing, save, preview and undo", async ({
+  page,
+}) => {
+  test.setTimeout(50000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.getByText("Open project").click();
+  await expect(page.locator(".paintBar")).toHaveCount(0);
+  await page.locator(".tree .head").click({ button: "right" });
+  await page.locator(".ctx").getByText("New screen").click();
+  await page.locator("form input").fill("Canvas");
+  await page.locator("form .primary").click();
+  const tool = (s: string) => page.locator('[data-tool="' + s + '"]').click();
+  const shapes = page.locator(".placement.Drawing");
+  await tool("Brush");
+  await page.waitForTimeout(280);
+  const coord = async (x: number, y: number) => {
+    const box = (await page.locator(".plane").boundingBox())!;
+    return {
+      x: box.x + (x * box.width) / 720,
+      y: box.y + (y * box.height) / 480,
+    };
+  };
+  const move = async (x: number, y: number, steps = 1) => {
+    const p = await coord(x, y);
+    await page.mouse.move(p.x, p.y, { steps });
+  };
+  const drag = async (x: number, y: number, u: number, v: number) => {
+    await move(x, y);
+    await page.mouse.down();
+    await move(u, v, 10);
+    await page.mouse.up();
+  };
+  const click = async (x: number, y: number) => {
+    const p = await coord(x, y);
+    await page.mouse.click(p.x, p.y);
+  };
+  await drag(100, 90, 400, 90);
+  await expect(shapes).toHaveCount(1);
+  await tool("Eraser");
+  await drag(250, 50, 250, 120);
+  await expect(shapes.locator("mask")).toHaveCount(1);
+  await page.keyboard.press("Control+z");
+  await expect(shapes.locator("mask")).toHaveCount(0);
+  await page.keyboard.press("Control+y");
+  await expect(shapes.locator("mask")).toHaveCount(1);
+  await tool("Rectangle");
+  await page.locator(".paintBar").getByTitle("Fill").click();
+  await drag(100, 160, 280, 260);
+  await expect(shapes.locator(".ink rect")).toHaveCount(1);
+  await tool("Ellipse");
+  await page.keyboard.down("Shift");
+  await drag(340, 160, 440, 210);
+  await page.keyboard.up("Shift");
+  const ellipse = shapes.locator("ellipse");
+  expect(await ellipse.getAttribute("rx")).toEqual(
+    await ellipse.getAttribute("ry"),
+  );
+  await tool("Arrow");
+  await drag(180, 360, 380, 360);
+  await tool("Line");
+  await drag(180, 400, 380, 400);
+  await tool("Vector");
+  await click(480, 340);
+  await click(540, 180);
+  await click(640, 340);
+  await page.getByText("Close path", { exact: true }).click();
+  await page.keyboard.press("v");
+  await expect(shapes).toHaveCount(6);
+  await expect(shapes.locator(".node")).toHaveCount(3);
+  const path = shapes.locator('[data-shape="Vector"] .ink path');
+  const old = await path.getAttribute("d");
+  expect(old).toMatch(/Z$/);
+  const handle = (await shapes.locator(".node").nth(1).boundingBox())!;
+  await page.mouse.move(
+    handle.x + handle.width / 2,
+    handle.y + handle.height / 2,
+  );
+  await page.mouse.down();
+  await move(580, 120, 6);
+  await page.mouse.up();
+  await expect(path).not.toHaveAttribute("d", old!);
+  await page.screenshot({ path: "test-results/art.png" });
+  await page.keyboard.press("Control+d");
+  await expect(shapes).toHaveCount(7);
+  await page.keyboard.press("Control+z");
+  await expect(shapes).toHaveCount(6);
+  await page.keyboard.press("p");
+  await click(80, 100);
+  await click(140, 180);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".draft")).toHaveCount(0);
+  await expect(shapes).toHaveCount(6);
+  await page.keyboard.press("b");
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".dialog")).toHaveCount(0);
+  await page.keyboard.press("v");
+  await page.getByText("Preview", { exact: true }).click();
+  await expect(page.locator(".paintBar")).toHaveCount(0);
+  await expect(shapes.locator(".node")).toHaveCount(0);
+  await expect(shapes).toHaveCount(6);
+  await page.keyboard.press("Control+s");
+  await page.locator("footer button").click();
+  await page.getByText("Open project").click();
+  await page.locator(".treeRow").filter({ hasText: "Canvas" }).click();
+  await expect(shapes).toHaveCount(6);
+  await expect(shapes.locator("mask")).toHaveCount(1);
+  await page.locator(".paintBar select").selectOption({ index: 1 });
+  await page.getByText("Restore erased areas").click();
+  await expect(shapes.locator("mask")).toHaveCount(0);
+  await page.setViewportSize({ width: 1000, height: 660 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "test-results/art-small.png" });
+  expect(errors).toEqual([]);
+});

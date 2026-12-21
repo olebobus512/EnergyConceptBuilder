@@ -1,3 +1,4 @@
+import { isDrawing } from "./drawing";
 import { nextTick } from "vue";
 import { type Entity, type Item, uid } from "./types";
 import { t, prefs } from "./preferences";
@@ -249,6 +250,15 @@ export function placementMenu(
   const step = prefs.snap ? prefs.grid : 12;
   showMenu(ev, item.label || item.kind, [
     c("Open in inspector", "tune", () => (prefs.inspector = true)),
+    ...(isDrawing(item) && item.properties.cuts
+      ? [
+          c("Restore erased areas", "reset", () =>
+            edit(() => {
+              delete item.properties.cuts;
+            }),
+          ),
+        ]
+      : []),
     ...(item.target
       ? [
           c(

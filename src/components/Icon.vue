@@ -1,5 +1,14 @@
 <script setup lang="ts">
 import {
+  mdiBrush,
+  mdiEraser,
+  mdiVectorPolylineEdit,
+  mdiVectorLine,
+  mdiVectorRectangle,
+  mdiVectorEllipse,
+  mdiArrowTopRightThin,
+  mdiCursorDefaultOutline,
+  mdiFormatColorFill,
   mdiPaletteOutline,
   mdiCog,
   mdiRestore,
@@ -69,6 +78,15 @@ import {
 } from "@mdi/js";
 defineProps<{ name: string; size?: number }>();
 const icons: Record<string, string> = {
+  Brush: mdiBrush,
+  Eraser: mdiEraser,
+  Vector: mdiVectorPolylineEdit,
+  Line: mdiVectorLine,
+  Rectangle: mdiVectorRectangle,
+  Ellipse: mdiVectorEllipse,
+  Arrow: mdiArrowTopRightThin,
+  Select: mdiCursorDefaultOutline,
+  Fill: mdiFormatColorFill,
   palette: mdiPaletteOutline,
   gear: mdiCog,
   reset: mdiRestore,

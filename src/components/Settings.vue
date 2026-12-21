@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tools as paintTools } from "../drawing";
 import {
   computed,
   ref,
@@ -128,7 +129,14 @@ const pages: Section[] = [
     id: "Shortcuts",
     icon: "keyboard",
     keys: [],
-    terms: ["Ctrl", "F2", "Delete", "клавиши"],
+    terms: [
+      "Ctrl",
+      "F2",
+      "Delete",
+      "клавиши",
+      "Drawing",
+      ...Object.keys(paintTools),
+    ],
   },
   { id: "Engines", icon: "Object", keys: ["engine"], terms: engines },
   {
@@ -374,8 +382,7 @@ async function copy(value: string) {
             /></label>
             <div class="noteRow">
               <div>
-                <strong>{{ t("Autosave") }}</strong
-                ><small>{{
+                <strong>{{ t("Autosave") }}</strong><small>{{
                   p.auto
                     ? t("Save interval") + " · " + p.auto + " " + t("seconds")
                     : t("Off")
@@ -479,8 +486,9 @@ async function copy(value: string) {
           >
           <div class="noteRow" v-if="page === 'Projects'">
             <div>
-              <strong>{{ project?.meta.name || "*.ecb" }}</strong
-              ><small>{{ ui.path || "Schema 1 · UTF-8 JSON" }}</small>
+              <strong>{{ project?.meta.name || "*.ecb" }}</strong><small>{{
+                ui.path || "Schema 1 · UTF-8 JSON"
+              }}</small>
             </div>
             <button v-if="project" @click="task(() => copy(ui.path))">
               {{ t(copied ? "Copied" : "Copy path") }}
@@ -505,6 +513,12 @@ async function copy(value: string) {
           <template v-if="page === 'Shortcuts'"
             ><div v-for="(key, name) in shortcuts" class="optionLine">
               {{ t(name) }}<kbd>{{ key }}</kbd>
+            </div>
+            <div class="optionGroup">
+              <h4>UI · {{ t("Drawing") }}</h4>
+              <div v-for="(key, name) in paintTools" class="optionLine">
+                {{ t(name) }}<kbd>{{ key }}</kbd>
+              </div>
             </div></template
           >
           <label class="optionLine" v-if="page === 'Engines'"
@@ -560,8 +574,10 @@ async function copy(value: string) {
         </main>
       </div>
       <footer>
-        <span>{{ t(dirty ? "Unsaved changes" : "ECB Settings") }}</span
-        ><button @click="close">{{ t("Cancel") }}</button
+        <span>{{ t(dirty ? "Unsaved changes" : "ECB Settings") }}</span><button
+          @click="close"
+        >
+          {{ t("Cancel") }}</button
         ><button class="primary" @click="save">{{ t("Save") }}</button>
       </footer>
     </section>
