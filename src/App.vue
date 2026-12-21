@@ -59,8 +59,10 @@ onMounted(() => {
             ui.dialog = 'export';
           "
         >
-          {{ t("Export") }}</button
-        ><button class="primary" @click="ui.error = ''">
+          {{ t("Export") }}</button><button
+          class="primary"
+          @click="ui.error = ''"
+        >
           {{ t("Close") }}
         </button>
       </div>

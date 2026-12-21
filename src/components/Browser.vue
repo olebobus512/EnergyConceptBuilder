@@ -74,8 +74,8 @@ const filtered = computed(() =>
           max="140"
         /><button @click="list = !list">
           <Icon :name="list ? 'grid' : 'list'" /></button
-        ><button class="soft" @click="task(importFiles)">
-          <Icon name="import" />{{ t("Import") }}
+        ><button class="soft" :title="t('Import')" @click="task(importFiles)">
+          <Icon name="import" /><span>{{ t("Import") }}</span>
         </button></template
       >
     </div>
@@ -123,8 +123,10 @@ const filtered = computed(() =>
           highlight(i.field);
         "
       >
-        <b :class="i.level">{{ i.level }}</b
-        >{{ all.find((e) => e.id === i.id)?.name }} · {{ i.message }}</button
+        <b :class="i.level">{{ i.level }}</b>{{
+          all.find((e) => e.id === i.id)?.name
+        }}
+        · {{ i.message }}</button
       ><small v-if="!analysis.issues.length">0 · {{ t("Problems") }}</small>
     </div>
     <div v-else-if="ui.tab === 'Output'" class="scroll pad">

@@ -32,7 +32,9 @@ function add() {
   <div v-if="e" class="stack">
     <div v-for="f in inherited" class="row">
       <Icon name="link" /><span class="grow">{{ f.name }} · {{ f.value }}</span
-      ><button @click="e.fields.push({ ...f, id: uid() })">Override</button>
+      ><button @click="e.fields.push({ ...f, id: uid() })">
+        {{ t("Override") }}
+      </button>
     </div>
     <section class="field" v-for="f in fields" :id="f.id" :key="f.id">
       <div class="row">
@@ -64,13 +66,15 @@ function add() {
           v-else
           v-model="f.value"
           :type="f.kind === 'Color' ? 'color' : 'text'"
-          :placeholder="f.kind.startsWith('Vector') ? '[0,0]' : 'Value'"
+          :placeholder="f.kind.startsWith('Vector') ? '[0,0]' : t('Value')"
         />
       </div>
       <details>
         <summary>{{ t("Description") }} {{ f.required ? "*" : "" }}</summary>
         <label class="row"
-          ><input type="checkbox" v-model="f.required" />Required</label
+          ><input type="checkbox" v-model="f.required" />{{
+            t("Required")
+          }}</label
         ><Description small v-model="f.description" />
       </details>
     </section>

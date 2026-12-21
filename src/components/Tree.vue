@@ -98,7 +98,7 @@ function into() {
 }
 </script>
 <template>
-  <div class="panel flexcol">
+  <div class="panel flexcol tree">
     <div class="head">
       {{ t("Objects") }}<small>{{ all.length }}</small
       ><span class="grow" /><button
@@ -155,9 +155,10 @@ function into() {
             v-if="e.kind === 'Category'"
             :name="folded.has(e.id) ? 'right' : 'down'"
             :size="15" /></span
-        ><Icon :name="e.kind" :style="{ color: e.color }" /><span
-          class="clip grow"
-          >{{ e.name }}</span
+        ><Icon
+          :name="e.kind"
+          :style="{ color: e.color.toLowerCase() === '#f2cd65' ? '' : e.color }"
+        /><span class="clip grow">{{ e.name }}</span
         ><Icon v-if="e.star" name="star" :size="13" /><Icon
           v-if="
             analysis.issues.some(

@@ -27,6 +27,7 @@ import {
   touch,
 } from "../store";
 import { prefs as p, t } from "../preferences";
+import ConsolePane from "./ConsolePane.vue";
 import Tree from "./Tree.vue";
 import Inspector from "./Inspector.vue";
 import Overview from "./Overview.vue";
@@ -185,7 +186,10 @@ function key(ev: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener("keydown", key));
 onUnmounted(() => window.removeEventListener("keydown", key));
-function resize(ev: PointerEvent, k: "left" | "right" | "bottom") {
+function resize(
+  ev: PointerEvent,
+  k: "left" | "right" | "bottom" | "consoleWidth",
+) {
   const start = p[k],
     x = ev.clientX,
     y = ev.clientY;
@@ -220,7 +224,11 @@ function resize(ev: PointerEvent, k: "left" | "right" | "bottom") {
     @pointerdown="boundary"
   >
     <header class="row menuBar" @pointerdown.stop>
-      <img src="/mark.svg" width="24" />
+      <div class="studio-brand">
+        <img src="/mark.svg" width="24" /><strong
+          >Energy Concept Builder</strong
+        >
+      </div>
       <div class="menuRoot" v-for="(items, k) in menus">
         <button
           class="ghost"
@@ -243,9 +251,14 @@ function resize(ev: PointerEvent, k: "left" | "right" | "bottom") {
           </button>
         </div>
       </div>
-      <span class="grow" /><b class="clip"
-        >{{ project.meta.name }}{{ dirty ? " •" : "" }}</b
-      ><button class="ghost" @click="ui.dialog = 'settings'">
+      <button class="projectChip" @click="ui.dialog = 'meta'">
+        <Icon name="open" :size="15" /><span class="clip"
+          >{{ project.meta.name }}{{ dirty ? " •" : "" }}</span
+        ></button
+      ><span class="grow" /><button
+        class="ghost"
+        @click="ui.dialog = 'settings'"
+      >
         <Icon name="settings" />
       </button>
     </header>
@@ -260,7 +273,10 @@ function resize(ev: PointerEvent, k: "left" | "right" | "bottom") {
           <Icon name="save" />
         </button>
       </div>
-      <button class="ghost" @click="search"><Icon name="search" /></button>
+      <span class="separator" /><button class="searchChip" @click="search">
+        <Icon name="search" :size="16" /><span>{{ t("Search") }}</span
+        ><kbd>Ctrl K</kbd></button
+      ><span class="separator" />
       <div class="connected modes" v-if="e">
         <button
           v-for="m in modes"
@@ -274,22 +290,41 @@ function resize(ev: PointerEvent, k: "left" | "right" | "bottom") {
           <Icon :name="m" /><span v-if="ui.editor === m">{{ t(m) }}</span>
         </button>
       </div>
-      <span class="grow" /><button @click="validate">
-        <Icon name="validate" />{{ t("Validate") }}</button
-      ><button class="soft" @click="ui.dialog = 'export'">
-        <Icon name="export" />AI
-      </button>
-      <div class="connected">
+      <span class="separator" />
+      <div class="connected panes">
         <button
           v-for="(k, i) in ['tree', 'browser', 'inspector'] as const"
-          :class="{ active: p[k] }"
+          :title="t(['Objects', 'Content', 'Inspector'][i])"
+          :aria-pressed="p[k]"
           @click="toggle(k)"
         >
           <Icon :name="['leftPanel', 'bottomPanel', 'rightPanel'][i]" />
         </button>
       </div>
+      <span class="grow" />
+      <div class="connected checks">
+        <button @click="validate">
+          <Icon name="validate" />{{ t("Validate") }}
+        </button>
+        <button
+          :class="{ active: p.console && p.browser }"
+          @click="
+            p.console = !p.console || !p.browser;
+            p.browser = true;
+          "
+        >
+          <Icon name="history" />{{ t("Log") }}
+        </button>
+      </div>
+      <button
+        class="primary"
+        :title="t('AI Context Exporter')"
+        @click="ui.dialog = 'export'"
+      >
+        <Icon name="export" />{{ t("Export") }}
+      </button>
     </div>
-    <div class="main grow">
+    <div class="main grow panel">
       <Tree v-if="p.tree" :style="{ width: p.left + 'px' }" />
       <div class="split" v-if="p.tree" @pointerdown="resize($event, 'left')" />
       <div class="flexcol grow">
@@ -337,12 +372,6 @@ function resize(ev: PointerEvent, k: "left" | "right" | "bottom") {
             </button>
           </div>
         </div>
-        <div
-          class="split horizontal"
-          v-if="p.browser"
-          @pointerdown="resize($event, 'bottom')"
-        />
-        <Browser v-if="p.browser" :style="{ height: p.bottom + 'px' }" />
       </div>
       <div
         class="split"
@@ -351,9 +380,27 @@ function resize(ev: PointerEvent, k: "left" | "right" | "bottom") {
       />
       <Inspector v-if="p.inspector" :style="{ width: p.right + 'px' }" />
     </div>
+    <div
+      v-if="p.browser"
+      class="split horizontal"
+      @pointerdown="resize($event, 'bottom')"
+    />
+    <div
+      class="lower row"
+      v-if="p.browser"
+      :style="{ height: p.bottom + 'px' }"
+    >
+      <Browser class="grow" />
+      <div
+        v-if="p.console"
+        class="split"
+        @pointerdown="resize($event, 'consoleWidth')"
+      />
+      <ConsolePane v-if="p.console" :style="{ width: p.consoleWidth + 'px' }" />
+    </div>
     <footer class="row">
       <button class="ghost" :disabled="ui.checking" @click="home">
-        <Icon name="back" :size="14" /> Project Manager</button
+        <Icon name="back" :size="14" /> {{ t("Project Manager") }}</button
       ><span
         >{{ project.meta.engine }} {{ project.meta.version }} ·
         {{ project.meta.dimension }} · {{ project.meta.units }}</span

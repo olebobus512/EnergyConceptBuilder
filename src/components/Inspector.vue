@@ -50,7 +50,7 @@ function toggleAsset(id: string) {
 </script>
 
 <template>
-  <div class="panel flexcol">
+  <div class="panel flexcol inspector">
     <div class="head">
       <Icon name="tune" />{{ t("Inspector") }}<span class="grow" /><button
         class="ghost"
@@ -83,10 +83,12 @@ function toggleAsset(id: string) {
                   Number(($event.target as HTMLInputElement).value),
                 )
               " /></label
-          ><label>Color<input type="color" v-model="item.color" /></label>
+          ><label
+            >{{ t("Color") }}<input type="color" v-model="item.color"
+          /></label>
         </div>
-        <label>Layer / Floor<input v-model="item.layer" /></label
-        ><strong>Overrides</strong
+        <label>{{ t("Layer / Floor") }}<input v-model="item.layer" /></label
+        ><strong>{{ t("Overrides") }}</strong
         ><label v-for="(_, k) in item.properties"
           >{{ k }}<input v-model="item.properties[k]"
         /></label>
@@ -129,9 +131,10 @@ function toggleAsset(id: string) {
             >
               <option
                 v-for="k in [...kinds, 'Asset']"
+                :value="k"
                 :disabled="['Category', 'Asset'].includes(k)"
               >
-                {{ k }}
+                {{ t(k) }}
               </option>
             </select>
             <select
@@ -226,6 +229,7 @@ function toggleAsset(id: string) {
           <summary>{{ t("Status") }}</summary>
           <select v-model="e.status">
             <option
+              :value="v"
               v-for="v in [
                 'Draft',
                 'In progress',
@@ -234,7 +238,7 @@ function toggleAsset(id: string) {
                 'Blocked',
               ]"
             >
-              {{ v }}
+              {{ t(v) }}
             </option></select
           ><input v-model="e.owner" :placeholder="t('Owner')" />
         </details>

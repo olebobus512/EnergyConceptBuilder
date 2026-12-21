@@ -8,6 +8,22 @@ const page = ref(
     ui.editor === "Rattle" ? "Rattle and Verification" : "General",
   ),
   result = ref("");
+const pageIcons = [
+  "settings",
+  "tune",
+  "leftPanel",
+  "edit",
+  "Category",
+  "save",
+  "play",
+  "menu",
+  "Object",
+  "Verification",
+  "Graph",
+  "Character",
+  "plus",
+  "help",
+];
 const pages = [
   "General",
   "Appearance",
@@ -37,11 +53,11 @@ const pages = [
       <div class="row grow" style="align-items: stretch">
         <nav class="scroll">
           <button
-            v-for="v in pages"
+            v-for="(v, i) in pages"
             :class="{ active: v === page }"
             @click="page = v"
           >
-            {{ t(v) }}
+            <Icon :name="pageIcons[i]" :size="16" />{{ t(v) }}
           </button>
         </nav>
         <section class="scroll grow pad stack">
@@ -55,13 +71,15 @@ const pages = [
             ><label>{{ t("Owner") }}<input v-model="p.author" /></label
           ></template>
           <template v-if="page === 'Appearance'"
-            ><div class="row wrap">
+            ><div class="row wrap swatches">
               <button
                 v-for="v in [...Object.keys(palettes), 'Custom']"
                 :class="{ active: p.theme === v }"
                 @click="p.theme = v"
               >
-                {{ v }}
+                <i :style="{ background: (palettes[v] || p.custom)[5] }" />{{
+                  v
+                }}
               </button>
             </div>
             <div v-if="p.theme === 'Custom'" class="form">
@@ -74,25 +92,27 @@ const pages = [
                   'Text',
                   'Accent',
                 ]"
-                >{{ v }}<input type="color" v-model="p.custom[i]"
+                >{{ t(v) }}<input type="color" v-model="p.custom[i]"
               /></label>
             </div>
             <label
               class="row"
               v-for="k in ['glass', 'compact', 'motion', 'spot'] as const"
               ><input type="checkbox" v-model="p[k]" />{{
-                {
-                  glass: "Frosted glass",
-                  compact: "Compact",
-                  motion: "Animations",
-                  spot: "Cursor spotlight",
-                }[k]
+                t(
+                  {
+                    glass: "Frosted glass",
+                    compact: "Compact",
+                    motion: "Animations",
+                    spot: "Cursor spotlight",
+                  }[k],
+                )
               }}</label
             >
             <label
               class="row"
               v-for="k in ['opacity', 'blur', 'font', 'scale'] as const"
-              >{{ k }} · {{ p[k] }}<span class="grow" /><input
+              >{{ t(k) }} · {{ p[k] }}<span class="grow" /><input
                 v-model.number="p[k]"
                 type="range"
                 :min="{ opacity: 45, blur: 0, font: 12, scale: 80 }[k]"
@@ -104,27 +124,32 @@ const pages = [
             ><label
               class="row"
               v-for="k in ['tree', 'inspector', 'browser'] as const"
-              ><input type="checkbox" v-model="p[k]" />{{ k }}</label
+              ><input type="checkbox" v-model="p[k]" />{{ t(k) }}</label
             ><button
               @click="
                 Object.assign(p, {
                   left: 250,
                   right: 298,
-                  bottom: 190,
+                  bottom: 202,
+                  console: true,
+                  consoleWidth: 360,
                   tree: true,
                   inspector: true,
                   browser: true,
                 })
               "
             >
-              Reset
+              {{ t("Reset") }}
             </button></template
           >
           <template v-if="page === 'Editors'"
             ><label class="row"
-              ><input type="checkbox" v-model="p.snap" />Snap to grid</label
+              ><input type="checkbox" v-model="p.snap" />{{
+                t("Snap to grid")
+              }}</label
             ><label
-              >Grid<select v-model="p.grid">
+              >{{ t("Grid")
+              }}<select v-model="p.grid">
                 <option v-for="n in [1, 5, 10, 20, 32, 50, 100]" :value="n">
                   {{ n }}
                 </option>
@@ -136,14 +161,14 @@ const pages = [
             <small>Schema 1 · UTF-8 JSON</small></template
           >
           <label v-if="page === 'Files and Storage'"
-            >Autosave · s<select v-model="p.auto">
+            >{{ t("Autosave") }} · s<select v-model="p.auto">
               <option v-for="v in [0, 10, 30, 60, 120]" :value="v">
                 {{ v || "Off" }}
               </option>
             </select></label
           >
           <label v-if="page === 'Performance'"
-            >Undo · {{ p.limit
+            >{{ t("Undo") }} · {{ p.limit
             }}<input type="range" min="5" max="100" v-model.number="p.limit"
           /></label>
           <pre v-if="page === 'Shortcuts'">

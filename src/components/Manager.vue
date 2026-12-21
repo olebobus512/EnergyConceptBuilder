@@ -69,8 +69,8 @@ const inputs = ["genre", "platforms"] as const;
 <template>
   <div class="manager">
     <header class="row">
-      <img src="/mark.svg" width="30" /><b>Energy Concept Builder</b
-      ><span class="muted">/</span><span>Project Manager</span
+      <img src="/mark.svg" width="24" /><b>Energy Concept Builder</b
+      ><span class="muted">/</span><span>{{ t("Project Manager") }}</span
       ><span class="grow" /><button @click="ui.dialog = 'settings'">
         <Icon name="settings" />{{ t("Settings") }}
       </button>
@@ -97,8 +97,8 @@ const inputs = ["genre", "platforms"] as const;
       </section>
       <div class="row listhead">
         <h2>{{ t("Recent projects") }}</h2>
-        <small>{{ recents.length }}</small
-        ><span class="grow" /><label class="search"
+        <small>{{ recents.length }}</small><span class="grow" /><label
+          class="search"
           ><Icon name="search" /><input
             v-model="search"
             :placeholder="t('Search')"
@@ -162,8 +162,11 @@ const inputs = ["genre", "platforms"] as const;
           <label
             >{{ t("Template")
             }}<select v-model="meta.template">
-              <option v-for="v in ['Standard', 'Blank', 'Concept Demo']">
-                {{ v }}
+              <option
+                v-for="v in ['Standard', 'Blank', 'Concept Demo']"
+                :value="v"
+              >
+                {{ t(v) }}
               </option>
             </select></label
           >
@@ -205,8 +208,8 @@ const inputs = ["genre", "platforms"] as const;
           <label
             >{{ t("Mode")
             }}<select v-model="meta.mode">
-              <option>Single player</option>
-              <option>Multiplayer</option>
+              <option value="Single player">{{ t("Single player") }}</option>
+              <option value="Multiplayer">{{ t("Multiplayer") }}</option>
             </select></label
           >
           <label
@@ -218,8 +221,10 @@ const inputs = ["genre", "platforms"] as const;
         </div>
         <div class="actions">
           <button type="button" @click="ui.dialog = ''">
-            {{ t("Cancel") }}</button
-          ><button class="primary" :disabled="!base || !meta.name || ui.busy">
+            {{ t("Cancel") }}</button><button
+            class="primary"
+            :disabled="!base || !meta.name || ui.busy"
+          >
             {{ t("Create") }}
           </button>
         </div>

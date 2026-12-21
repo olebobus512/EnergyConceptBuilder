@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, onUnmounted } from "vue";
 import {
   all,
   current as e,
@@ -54,24 +54,52 @@ const stage = ref<HTMLElement>(),
   w = computed(() => Number(size.value.split("×")[0])),
   h = computed(() => Number(size.value.split("×")[1]));
 const layers = computed(() => [...new Set(e.value?.items.map((i) => i.layer))]);
+let autoFit = true;
 function fit() {
+  autoFit = true;
   zoom.value = Math.max(
     0.15,
     Math.min(
       (stage.value!.clientWidth - 40) / w.value,
-      (stage.value!.clientHeight - 40) / h.value,
+      (stage.value!.clientHeight - 54) / h.value,
     ),
   );
   x.value = (stage.value!.clientWidth - w.value * zoom.value) / 2;
-  y.value = (stage.value!.clientHeight - h.value * zoom.value) / 2;
+  y.value = (stage.value!.clientHeight - h.value * zoom.value) / 2 + 9;
 }
-onMounted(fit);
+const pointer = ref<number[]>([]);
+const ruling = computed(
+  () =>
+    [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(
+      (v) => v * zoom.value >= 60,
+    ) ?? 1000,
+);
+const ticks = computed(() => {
+  const step = ruling.value,
+    start = Math.floor(-x.value / zoom.value / step);
+  return Array.from(
+    {
+      length:
+        Math.ceil((stage.value?.clientWidth || 2560) / (step * zoom.value)) + 3,
+    },
+    (_, i) => (start + i) * step,
+  );
+});
+const sizeObserver = new ResizeObserver(() => {
+  if (autoFit) fit();
+});
+onMounted(() => {
+  fit();
+  sizeObserver.observe(stage.value!);
+});
+onUnmounted(() => sizeObserver.disconnect());
 const point = (ev: MouseEvent) => {
   const r = stage.value!.getBoundingClientRect(),
     z = prefs.scale / 100;
   return [(ev.clientX - r.left) / z, (ev.clientY - r.top) / z];
 };
 function wheel(ev: WheelEvent) {
+  autoFit = false;
   const [a, b] = point(ev),
     next = Math.min(
       5,
@@ -123,6 +151,11 @@ function down(ev: PointerEvent, item?: Item) {
   stage.value!.setPointerCapture(ev.pointerId);
 }
 function move(ev: PointerEvent) {
+  const [mx, my] = point(ev);
+  pointer.value = [
+    Math.round((mx - x.value) / zoom.value),
+    Math.round((my - y.value) / zoom.value),
+  ];
   if (!drag) return;
   const [a, b] = point(ev),
     d = drag;
@@ -131,6 +164,7 @@ function move(ev: PointerEvent) {
     d.item.y = snap(d.y + (b - d.b) / zoom.value);
     touch();
   } else {
+    autoFit = false;
     x.value = d.x + a - d.a;
     y.value = d.y + b - d.b;
   }
@@ -147,9 +181,9 @@ function shift(delta: number) {
   <div class="flexcol canvas">
     <div class="toolbar wrap" v-if="!preview">
       <select v-model="tool">
-        <option v-for="v in tools">{{ v }}</option></select
+        <option v-for="v in tools" :value="v">{{ t(v) }}</option></select
       ><select class="grow" v-model="source">
-        <option value="">— {{ t("Object") }} —</option>
+        <option value="">{{ t("Object") }}</option>
         <option
           v-for="v in all.filter(
             (a) => a.id !== e?.id && a.kind !== 'Category',
@@ -169,16 +203,22 @@ function shift(delta: number) {
       >
         <Icon name="plus" />{{ t("Add") }}
       </button>
-      <input v-model="layer" style="width: 86px" title="Layer" /><select
-        v-model="view"
-      >
-        <option>All</option>
-        <option v-for="v in layers">{{ v }}</option></select
-      ><button :disabled="!ui.item" @click="shift(-1)">↓</button
-      ><button :disabled="!ui.item" @click="shift(1)">↑</button>
+      <span class="grow" /><input
+        v-model="layer"
+        style="width: 86px"
+        title="Layer"
+      /><select v-model="view">
+        <option value="All">{{ t("All") }}</option>
+        <option v-for="v in layers">{{ v }}</option>
+      </select>
+      <div class="connected order">
+        <button :disabled="!ui.item" @click="shift(-1)">↓</button
+        ><button :disabled="!ui.item" @click="shift(1)">↑</button>
+      </div>
     </div>
     <div
       class="stage grow"
+      @pointerleave="pointer = []"
       dir="ltr"
       ref="stage"
       @wheel.prevent="wheel"
@@ -189,6 +229,15 @@ function shift(delta: number) {
       @dragover.prevent
       @drop.prevent="add($event, $event.dataTransfer?.getData('text/ecb'))"
     >
+      <div class="ruler" v-if="!preview">
+        <span
+          v-for="v in ticks"
+          :key="v"
+          :style="{ left: x + v * zoom + 'px' }"
+          :class="{ zero: v === 0 }"
+          >{{ v }}</span
+        >
+      </div>
       <div
         class="plane"
         :class="{ screen: isUi, preview }"
@@ -248,7 +297,8 @@ function shift(delta: number) {
       </div>
     </div>
     <div class="toolbar wrap">
-      <button @click="fit">{{ Math.round(zoom * 100) }}% · Fit</button
+      <button @click="fit">
+        {{ Math.round(zoom * 100) }}% · {{ t("Fit") }}</button
       ><select v-if="isUi" v-model="size" @change="fit">
         <option v-for="s in ['720×480', '1920×1080', '1280×720', '390×844']">
           {{ s }}
@@ -259,11 +309,14 @@ function shift(delta: number) {
         @click="preview = !preview"
       >
         {{ t("Preview") }}</button
-      ><span class="grow" /><button
+      ><span class="grow" /><small v-if="pointer.length" class="xy" dir="ltr"
+        >X {{ pointer[0] }} &nbsp; Y {{ pointer[1] }} &nbsp;
+        {{ isUi ? "px" : unit }}</small
+      ><button
         :class="{ active: prefs.snap }"
         @click="prefs.snap = !prefs.snap"
       >
-        Snap</button
+        {{ t("Snap") }}</button
       ><select v-model="prefs.grid">
         <option v-for="v in [1, 5, 10, 20, 32, 50, 100]" :value="v">
           {{ v }} {{ isUi ? "px" : unit }}

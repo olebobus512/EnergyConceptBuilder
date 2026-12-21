@@ -46,7 +46,7 @@ function add() {
     <div class="row">
       <h2>{{ e.name }} / {{ t("Logic") }}</h2>
       <span class="grow" /><button class="soft" @click="add">
-        <Icon name="plus" />Rule
+        <Icon name="plus" />{{ t("Rule") }}
       </button>
     </div>
     <Description small v-model="e.description" />
@@ -65,13 +65,15 @@ function add() {
       </div>
       <div class="form">
         <label
-          >Event<select v-model="r.event">
+          >{{ t("Event")
+          }}<select v-model="r.event">
             <option v-for="f in e.fields.filter((x) => x.group === 'Events')">
               {{ f.name }}
             </option>
           </select></label
         ><label
-          >Variable<select v-model="r.variable">
+          >{{ t("Variable")
+          }}<select v-model="r.variable">
             <option
               v-for="f in e.fields.filter((x) =>
                 ['Integer', 'Float'].includes(x.kind),
@@ -83,7 +85,7 @@ function add() {
           </select></label
         >
         <label
-          >Condition
+          >{{ t("Condition") }}
           <div class="row">
             <select v-model="r.op">
               <option v-for="o in ['>=', '<=', '>', '<', '=', '!=']">
@@ -99,7 +101,7 @@ function add() {
             /></div
         ></label>
         <label
-          >Action · Δ<input
+          >{{ t("Action") }} · Δ<input
             type="number"
             step="any"
             :value="r.delta"
@@ -108,7 +110,7 @@ function add() {
             "
         /></label>
         <label v-for="k in ['from', 'to'] as const"
-          >State · {{ k
+          >{{ t("State") }} · {{ k
           }}<select v-model="r[k]">
             <option value="">—</option>
             <option v-for="f in e.fields.filter((x) => x.group === 'States')">
@@ -126,7 +128,7 @@ function add() {
           })
         "
       >
-        <Icon name="play" />Simulate · {{ r.event }}
+        <Icon name="play" />{{ t("Simulate") }} · {{ r.event }}
       </button>
     </section>
   </article>

@@ -101,3 +101,21 @@ test("Nested creation and typed properties", async ({ page }) => {
   await page.locator(".modes [title=Graph]").click();
   await expect(page.locator(".dots text")).toHaveCount(4);
 });
+test("Russian desktop layout and resizing", async ({ page }) => {
+  await page.getByText("Settings", { exact: true }).click();
+  await page.locator(".settings select").selectOption("Русский");
+  await page.getByText("Оформление").click();
+  await page.screenshot({ path: "test-results/settings.png" });
+  await page.keyboard.press("Escape");
+  await page.getByText("Открыть проект").click();
+  for (const [width, height] of [
+    [1920, 990],
+    [1000, 660],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: "test-results/ru" + width + ".png" });
+    await expect(page.locator(".menuBar")).toHaveCSS("height", "44px");
+    await expect(page.locator(".stage")).toBeVisible();
+  }
+});
