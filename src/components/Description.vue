@@ -2,6 +2,7 @@
 import { computed, ref, nextTick } from "vue";
 import MarkdownIt from "markdown-it";
 import { targets, target, select } from "../store";
+import { command as c, showMenu, clipboard } from "../contextMenu";
 import { t } from "../preferences";
 const value = defineModel<string>({ required: true });
 defineProps<{ small?: boolean }>();
@@ -87,6 +88,21 @@ function follow(e: MouseEvent) {
   const id = (e.target as HTMLElement).dataset.id;
   if (id) select(id);
 }
+function menu(ev: MouseEvent) {
+  const id = (ev.target as HTMLElement).closest<HTMLElement>("[data-id]")
+    ?.dataset.id;
+  const selected = window.getSelection()?.toString();
+  showMenu(ev, id ? target(id)?.label || t("Description") : t("Description"), [
+    ...(id
+      ? [
+          c("Open", "go", () => select(id)),
+          c("Copy link", "link", () => clipboard("[[" + id + "]]")),
+        ]
+      : []),
+    c("Copy", "copy", () => clipboard(selected || shown.value)),
+    c("Edit text", "edit", () => el.value?.focus()),
+  ]);
+}
 </script>
 <template>
   <div class="description">
@@ -106,6 +122,7 @@ function follow(e: MouseEvent) {
     </div>
     <div
       class="prose"
+      @contextmenu="menu"
       v-if="value && (!small || value.includes('[['))"
       @click="follow"
       v-html="rendered"

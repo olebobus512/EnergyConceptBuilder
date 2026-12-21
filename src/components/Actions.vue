@@ -14,6 +14,12 @@ import {
   all,
 } from "../store";
 import { api } from "../api";
+import {
+  showMenu,
+  command as c,
+  clipboard,
+  type Entries,
+} from "../contextMenu";
 import { t } from "../preferences";
 import { engines, kinds } from "../types";
 const name = ref(""),
@@ -21,6 +27,36 @@ const name = ref(""),
   deps = ref(true),
   id = ref(e.value?.id || ""),
   path = ref("");
+function actionMenu(ev: MouseEvent) {
+  const items: Entries = [];
+  if (ui.dialog === "create")
+    items.push(c("Create", "plus", () => add(name.value), !name.value));
+  if (ui.dialog === "export")
+    items.push(
+      c("Export", "export", () => task(send)),
+      ...(path.value
+        ? [c("Copy path", "copy", () => clipboard(path.value))]
+        : []),
+    );
+  if (ui.dialog === "meta" || ui.dialog === "discard")
+    items.push(c("Copy project path", "copy", () => clipboard(ui.path)));
+  if (ui.dialog === "delete")
+    items.push(
+      c("Copy name", "copy", () =>
+        clipboard(
+          all.value
+            .filter((a) => ui.selected.includes(a.id))
+            .map((a) => a.name)
+            .join("\n"),
+        ),
+      ),
+    );
+  showMenu(ev, project.value!.meta.name, [
+    ...items,
+    null,
+    c("Close", "close", () => (ui.dialog = ""), false, "Esc"),
+  ]);
+}
 function discard() {
   ui.dialog = "";
   project.value = undefined;
@@ -44,7 +80,7 @@ async function send() {
 }
 </script>
 <template>
-  <div class="shade">
+  <div class="shade" @contextmenu="actionMenu">
     <section class="dialog narrow">
       <div v-if="ui.dialog === 'discard'" class="stack">
         <h2>{{ t("Discard changes") }}?</h2>

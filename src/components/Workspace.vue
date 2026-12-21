@@ -2,6 +2,7 @@
 import { computed, ref, nextTick, onMounted, onUnmounted } from "vue";
 import {
   ui,
+  settings,
   project,
   current as e,
   all,
@@ -28,6 +29,8 @@ import {
 } from "../store";
 import { prefs as p, t } from "../preferences";
 import ConsolePane from "./ConsolePane.vue";
+import { tabMenu, entityMenu, treeActions } from "../menus";
+import { command as c, showMenu, clipboard } from "../contextMenu";
 import Tree from "./Tree.vue";
 import Inspector from "./Inspector.vue";
 import Overview from "./Overview.vue";
@@ -110,7 +113,7 @@ const menus = computed<Record<string, Action[]>>(() => ({
     ["Undo", undo, !canUndo.value],
     ["Redo", redo, !canRedo.value],
     ["Copy", copy, !e.value],
-    ["Paste", paste, !hasCopy.value],
+    ["Paste", () => paste(), !hasCopy.value],
     ["Search", search],
   ],
   View: [
@@ -186,10 +189,37 @@ function key(ev: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener("keydown", key));
 onUnmounted(() => window.removeEventListener("keydown", key));
+function workspaceMenu(ev: MouseEvent) {
+  menu.value = "";
+  showMenu(ev, t("Workspace"), [
+    c("Objects", p.tree ? "check" : "leftPanel", () => toggle("tree")),
+    c("Inspector", p.inspector ? "check" : "rightPanel", () =>
+      toggle("inspector"),
+    ),
+    c("Content", p.browser ? "check" : "bottomPanel", () => toggle("browser")),
+    c("Log", p.console && p.browser ? "check" : "history", () => {
+      p.console = !p.console || !p.browser;
+      p.browser = true;
+    }),
+    null,
+    c("Appearance", "palette", () => settings("Appearance")),
+    c("Workspace", "tune", () => settings("Workspace")),
+    c("Settings", "settings", () => settings()),
+  ]);
+}
+function footerMenu(ev: MouseEvent) {
+  showMenu(ev, project.value!.meta.name, [
+    c("Project", "edit", () => (ui.dialog = "meta")),
+    c("Copy path", "copy", () => clipboard(ui.path)),
+    c("Save", "save", () => task(save), false, "Ctrl S"),
+    c("Project Manager", "back", home, ui.checking),
+  ]);
+}
 function resize(
   ev: PointerEvent,
   k: "left" | "right" | "bottom" | "consoleWidth",
 ) {
+  if (ev.button !== 0) return;
   const start = p[k],
     x = ev.clientX,
     y = ev.clientY;
@@ -223,7 +253,7 @@ function resize(
     @input="edited"
     @pointerdown="boundary"
   >
-    <header class="row menuBar" @pointerdown.stop>
+    <header class="row menuBar" @contextmenu="workspaceMenu" @pointerdown.stop>
       <div class="studio-brand">
         <img src="/mark.svg" width="24" /><strong
           >Energy Concept Builder</strong
@@ -262,8 +292,13 @@ function resize(
         <Icon name="settings" />
       </button>
     </header>
-    <div v-if="menu" class="dismiss" @pointerdown="menu = ''" />
-    <div class="toolbar top">
+    <div
+      v-if="menu"
+      @contextmenu="workspaceMenu"
+      class="dismiss"
+      @pointerdown="menu = ''"
+    />
+    <div class="toolbar top" @contextmenu="workspaceMenu">
       <div class="connected">
         <button :title="t('Undo')" :disabled="!canUndo" @click="undo">
           <Icon name="undo" /></button
@@ -328,12 +363,23 @@ function resize(
       <Tree v-if="p.tree" :style="{ width: p.left + 'px' }" />
       <div class="split" v-if="p.tree" @pointerdown="resize($event, 'left')" />
       <div class="flexcol grow">
-        <div class="panel flexcol grow">
-          <div class="tabs row">
+        <div
+          class="panel flexcol grow"
+          @contextmenu="
+            e
+              ? entityMenu($event, e)
+              : showMenu($event, t('Create'), treeActions(null))
+          "
+        >
+          <div
+            class="tabs row"
+            @contextmenu="showMenu($event, t('New tab'), treeActions(null))"
+          >
             <div
               v-for="id in ui.tabs"
               :class="{ active: id === ui.active }"
               class="row tab"
+              @contextmenu="tabMenu($event, id)"
               @click="select(id)"
             >
               <Icon :name="get(id)?.kind || 'Object'" /><span class="clip">{{
@@ -398,7 +444,7 @@ function resize(
       />
       <ConsolePane v-if="p.console" :style="{ width: p.consoleWidth + 'px' }" />
     </div>
-    <footer class="row">
+    <footer class="row" @contextmenu="footerMenu">
       <button class="ghost" :disabled="ui.checking" @click="home">
         <Icon name="back" :size="14" /> {{ t("Project Manager") }}</button
       ><span

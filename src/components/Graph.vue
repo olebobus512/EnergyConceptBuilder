@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, reactive } from "vue";
 import { analysis, all, target, select, ui, project } from "../store";
+import { command as c, showMenu, clipboard } from "../contextMenu";
 import { prefs, t } from "../preferences";
 const filter = ref(""),
   end = ref(""),
@@ -73,9 +74,35 @@ function finish() {
   drag = undefined;
   localStorage.setItem(key, JSON.stringify(coords));
 }
+function graphMenu(ev: MouseEvent, id?: string) {
+  showMenu(ev, id ? target(id)?.label || t("Graph") : t("Graph"), [
+    ...(id
+      ? [
+          c("Open", "go", () => select(id)),
+          c("Copy link", "link", () => clipboard("[[" + id + "]]")),
+          c("Find path", "Graph", () => (end.value = target(id)?.owner || id)),
+          null,
+        ]
+      : []),
+    c(
+      fields.value ? "Hide fields" : "Show fields",
+      "list",
+      () => (fields.value = !fields.value),
+    ),
+    c("Auto layout", "reset", () => {
+      Object.keys(coords).forEach((k) => delete coords[k]);
+      finish();
+    }),
+    c("Reset zoom", "fit", () => (zoom.value = 1)),
+    c("Clear filter", "close", () => {
+      filter.value = "";
+      end.value = "";
+    }),
+  ]);
+}
 </script>
 <template>
-  <div class="flexcol canvas">
+  <div class="flexcol canvas" @contextmenu="graphMenu($event)">
     <div class="toolbar wrap">
       <select v-model="filter">
         <option value="">{{ t("All") }}</option>
@@ -157,7 +184,8 @@ function finish() {
             v-for="n in nodes"
             :key="n.id"
             :transform="'translate(' + n.x + ' ' + n.y + ')'"
-            @pointerdown="
+            @contextmenu="graphMenu($event, n.id)"
+            @pointerdown.left="
               drag = { id: n.id, x: $event.clientX, y: $event.clientY };
               ($event.currentTarget as Element).setPointerCapture(
                 $event.pointerId,

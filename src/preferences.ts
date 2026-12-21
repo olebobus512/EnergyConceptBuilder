@@ -1,11 +1,13 @@
-import { reactive, watch, watchEffect } from "vue";
+import { reactive, watch, watchEffect, shallowRef, computed } from "vue";
 export const palettes: Record<string, string[]> = {
   Concept: ["#101010", "#181818", "#252525", "#292929", "#eeeeee", "#f2cd65"],
   Light: ["#e6e7e9", "#fafafa", "#ffffff", "#e4e5e8", "#202128", "#1565c0"],
   Ocean: ["#07151c", "#102832", "#193641", "#244452", "#e7f7ff", "#67d6d0"],
   AMOLED: ["#000000", "#0b0b0d", "#141418", "#1c1c22", "#ffffff", "#f2cd65"],
 };
-const defaults = {
+export const defaults = {
+  reopen: false,
+  recover: true,
   language: navigator.language.toLowerCase().startsWith("ru")
     ? "Русский"
     : "English",
@@ -37,9 +39,12 @@ const defaults = {
   limit: 50,
 };
 export const prefs: typeof defaults = reactive({
-  ...defaults,
+  ...structuredClone(defaults),
   ...JSON.parse(localStorage.getItem("ecb1") || "{}"),
 });
+export type Preferences = typeof defaults;
+export const preview = shallowRef<Preferences>();
+export const live = computed(() => preview.value ?? prefs);
 watch(prefs, () => localStorage.setItem("ecb1", JSON.stringify(prefs)));
 export const languages = [
   "English",
@@ -50,6 +55,88 @@ export const languages = [
   "עברית",
 ];
 const words: Record<string, string> = {
+  Copied: "Скопировано",
+  "Copy selection": "Копировать выделение",
+  "Copy project path": "Копировать путь проекта",
+  "Close without saving": "Закрыть без сохранения",
+  Select: "Выбрать",
+  "ECB Settings": "Настройки ECB|ECB 設定|ECB 设置|Ajustes de ECB|הגדרות ECB",
+  "Search settings…":
+    "Поиск по настройкам…|設定を検索…|搜索设置…|Buscar ajustes…|חיפוש בהגדרות…",
+  "Reset section":
+    "Сбросить раздел|リセット|重置此项|Restablecer sección|איפוס מקטע",
+  "No matching settings": "Настройки не найдены",
+  Startup: "Поведение при запуске",
+  "Reopen last project": "Восстанавливать последний проект",
+  "Offer to reopen the last saved project after a crash":
+    "Предлагать открыть сохранённый проект после сбоя",
+  "Reopen saved project?": "Открыть сохранённый проект?",
+  "Last saved version": "Последняя сохранённая версия",
+  Theme: "Тема",
+  "General settings": "Основные",
+  "Appearance settings": "Внешний вид",
+  "Unsaved changes": "Есть несохранённые изменения",
+  Off: "Отключено",
+  "Save interval": "Интервал сохранения",
+  "Open section": "Открыть раздел",
+  seconds: "сек.",
+  "Local changes": "Локальные изменения",
+  "Trusted local image ID": "ID доверенного локального образа",
+  "Check Docker image": "Проверить образ Docker",
+  "Read only": "Только чтение",
+  "Built-in editors only": "Доступны встроенные редакторы",
+  Assignee: "Ответственный по умолчанию",
+  "Copy path": "Копировать путь",
+  "Copy link": "Копировать ссылку",
+  "Copy name": "Копировать название",
+  "Copy value": "Копировать значение",
+  "Copy all": "Копировать всё",
+  "Copy line": "Копировать строку",
+  Cut: "Вырезать",
+  "Select all": "Выделить всё",
+  Open: "Открыть",
+  "Open a copy": "Импортировать копию",
+  "Close others": "Закрыть остальные",
+  "Close all": "Закрыть все",
+  "Close tab": "Закрыть вкладку",
+  "New tab": "Новая вкладка",
+  "New object": "Новый объект",
+  "New category": "Новая категория",
+  "Add to favorites": "Добавить в избранное",
+  "Remove from favorites": "Убрать из избранного",
+  "Expand all": "Развернуть всё",
+  "Collapse all": "Свернуть всё",
+  Expand: "Развернуть",
+  Collapse: "Свернуть",
+  "Reset layout": "Сбросить расположение",
+  "Grid view": "Сетка ресурсов",
+  "List view": "Список ресурсов",
+  "Open definition": "Открыть объект",
+  "Rotate 90°": "Повернуть на 90°",
+  "Bring forward": "На слой вперёд",
+  "Send backward": "На слой назад",
+  "Add here": "Добавить здесь",
+  "Paste here": "Вставить здесь",
+  "Find path": "Построить путь",
+  "Auto layout": "Автораскладка",
+  "Show fields": "Показать поля",
+  "Hide fields": "Скрыть поля",
+  "Clear filter": "Сбросить фильтр",
+  "Open in inspector": "Показать в инспекторе",
+  "Insert reference": "Вставить ссылку",
+  "New rule": "Новое правило",
+  "Edit text": "Изменить текст",
+  "Select color": "Выбрать цвет",
+  Enable: "Включить",
+  Disable: "Выключить",
+  "Add field": "Добавить поле",
+  "Reset zoom": "Сбросить масштаб",
+  "Copy message": "Копировать сообщение",
+  "Close panel": "Скрыть панель",
+  "New map": "Новая карта",
+  "New screen": "Новый экран",
+  "New document": "Новый документ",
+  "New folder": "Новая папка",
   "Project Manager": "Менеджер проектов",
   "Files and Storage": "Файлы и хранение",
   Engines: "Движки",
@@ -214,8 +301,9 @@ const words: Record<string, string> = {
   Restore: "Восстановить",
 };
 export const t = (s: string) =>
-  words[s]?.split("|")[languages.indexOf(prefs.language) - 1] || s;
+  words[s]?.split("|")[languages.indexOf(live.value.language) - 1] || s;
 watchEffect(() => {
+  const prefs = live.value;
   const root = document.documentElement;
   root.dataset.theme = prefs.theme;
   root.dataset.glass = String(prefs.glass);

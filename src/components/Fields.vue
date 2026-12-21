@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { command as c, showMenu, clipboard } from "../contextMenu";
+import type { Field } from "../types";
 import { computed } from "vue";
 import { fieldTypes, uid } from "../types";
 import { current as e, boundary, analysis, all } from "../store";
@@ -27,16 +29,57 @@ function add() {
     required: false,
   });
 }
+function menu(ev: MouseEvent, f?: Field) {
+  const entity = e.value!;
+
+  const el = ev.currentTarget as HTMLElement;
+  showMenu(ev, f?.name || t(props.group), [
+    c("Add field", "plus", add),
+    ...(f
+      ? [
+          c("Rename", "edit", () => el.querySelector("input")?.select()),
+          c("Copy link", "link", () => clipboard("[[" + f.id + "]]")),
+          c("Copy value", "copy", () => clipboard(f.value)),
+          c("Duplicate", "duplicate", () => {
+            boundary();
+            entity.fields.push({
+              ...f,
+              id: uid(),
+              name: f.name + " · " + t("Copy"),
+            });
+          }),
+          null,
+          c(
+            "Delete",
+            "delete",
+            () => {
+              boundary();
+              entity.fields.splice(entity.fields.indexOf(f), 1);
+            },
+            false,
+            "",
+            true,
+          ),
+        ]
+      : []),
+  ]);
+}
 </script>
 <template>
-  <div v-if="e" class="stack">
+  <div v-if="e" class="stack" @contextmenu="menu($event)">
     <div v-for="f in inherited" class="row">
       <Icon name="link" /><span class="grow">{{ f.name }} · {{ f.value }}</span
       ><button @click="e.fields.push({ ...f, id: uid() })">
         {{ t("Override") }}
       </button>
     </div>
-    <section class="field" v-for="f in fields" :id="f.id" :key="f.id">
+    <section
+      @contextmenu="menu($event, f)"
+      class="field"
+      v-for="f in fields"
+      :id="f.id"
+      :key="f.id"
+    >
       <div class="row">
         <input class="grow" v-model="f.name" :placeholder="t('Name')" /><button
           class="ghost"

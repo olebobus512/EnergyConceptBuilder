@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { onMounted, watch, nextTick } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ui, project, save, fail, dirty } from "./store";
+import { ui, project, save, fail, dirty, markClosed } from "./store";
 import { prefs, t } from "./preferences";
 import Manager from "./components/Manager.vue";
 import Settings from "./components/Settings.vue";
+import ContextMenu from "./components/ContextMenu.vue";
 import Workspace from "./components/Workspace.vue";
 watch(
   () => ui.dialog,
@@ -35,7 +36,10 @@ onMounted(() => {
       }
       try {
         await save();
-        if (!dirty.value) await getCurrentWindow().destroy();
+        if (!dirty.value) {
+          markClosed();
+          await getCurrentWindow().destroy();
+        }
       } catch (e) {
         fail(e);
       }
@@ -43,7 +47,7 @@ onMounted(() => {
 });
 </script>
 <template>
-  <Workspace v-if="project" /><Manager v-else /><Settings
+  <ContextMenu /><Workspace v-if="project" /><Manager v-else /><Settings
     v-if="ui.dialog === 'settings'"
   />
   <div v-if="ui.busy" class="busy"><span /></div>

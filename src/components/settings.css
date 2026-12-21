@@ -1,0 +1,316 @@
+.settings-backdrop {
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  backdrop-filter: none;
+}
+.settings {
+  width: min(1040px, 94%);
+  height: min(760px, 92%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--panel) 82%, var(--text) 3%);
+  border: 1px solid var(--stroke);
+  backdrop-filter: blur(calc(var(--blur) * 1.23)) saturate(135%);
+  box-shadow:
+    0 28px 72px #0008,
+    inset 0 1px #ffffff26,
+    inset 0 -1px #ffffff0c;
+  outline: none;
+  overflow: hidden;
+  animation: show 0.18s var(--ease);
+  --sink: color-mix(in srgb, var(--bg) 52%, transparent);
+  --height: 32px;
+}
+[data-glass="false"] .settings {
+  background: var(--panel);
+}
+.settings header,
+.settings footer,
+.settingsTitle,
+.settingsSearch,
+.sectionHead,
+.optionLine,
+.noteRow {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 12px;
+}
+.settings header {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 20px;
+  gap: 16px;
+}
+.settingsTitle {
+  min-width: 190px;
+  gap: 10px;
+  white-space: nowrap;
+}
+.settingsTitle span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--tone);
+  color: var(--accent);
+}
+.settings h2 {
+  font-weight: 600;
+  font-size: 1.18rem;
+  margin: 0;
+}
+.settingsSearch {
+  flex: 1;
+  max-width: 386px;
+  min-width: 0;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--sink);
+  padding-inline: 12px;
+  height: 34px;
+  color: var(--ink-low);
+}
+.settingsSearch:focus-within {
+  border-color: var(--accent);
+}
+.settingsSearch input {
+  background: none;
+  outline: none;
+  border: none;
+  color: var(--text);
+  width: 100%;
+  font-size: 0.9rem;
+  padding: 0;
+}
+.settings header small {
+  margin-inline-start: auto;
+}
+.settings .iconClose {
+  min-height: 30px;
+  height: 30px;
+  width: 30px;
+  padding: 0;
+  border-color: var(--line);
+}
+.settingsBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+.settings nav {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border-inline-end: 1px solid var(--line);
+  padding: 12px;
+  gap: 3px;
+  background: color-mix(in srgb, var(--bg) 34%, transparent);
+  width: auto;
+}
+.settings nav button {
+  flex: none;
+  justify-content: flex-start;
+  border-radius: 12px;
+  padding: 9px 12px;
+  gap: 10px;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.25;
+}
+.settings nav button svg {
+  opacity: 0.85;
+}
+.settings nav button.active {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--accent) 88%, var(--text));
+  background: var(--tone);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.settingsPane {
+  padding: 20px 26px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.settingsPane > * {
+  flex-shrink: 0;
+}
+.sectionHead,
+.optionLine,
+.noteRow {
+  justify-content: space-between;
+}
+.settings h3 {
+  font-size: 1.43rem;
+  font-weight: 600;
+}
+.settings .sectionReset,
+.noteRow button {
+  min-height: 28px;
+  background: transparent;
+  border: 1px solid var(--line);
+  font-size: 0.85rem;
+  padding: 4px 11px;
+}
+.optionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings h4 {
+  font-size: 0.79rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-low);
+}
+.settings .connected button {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.settings .connected .active {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.optionLine {
+  min-height: 26px;
+  font-size: 0.93rem;
+}
+.optionLine span {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.optionLine input[type="range"] {
+  width: 42%;
+}
+.optionLine input[type="checkbox"] {
+  width: 38px;
+  height: 22px;
+  flex: none;
+}
+.optionLine input[type="checkbox"]::before {
+  width: 16px;
+  height: 16px;
+  transform: translateX(-8px);
+}
+.optionLine input[type="checkbox"]:checked::before {
+  transform: translateX(8px);
+}
+.noteRow {
+  background: var(--sink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 13px 14px;
+}
+.noteRow > div {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.noteRow button {
+  flex: none;
+}
+.settings footer {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 12px 20px;
+  gap: 8px;
+  background: color-mix(in srgb, var(--bg) 32%, transparent);
+}
+.settings footer span {
+  margin-inline-end: auto;
+}
+.settings footer button {
+  height: 34px;
+  padding: 0 16px;
+  border-color: var(--line);
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.settings footer button.primary {
+  color: var(--md-sys-color-on-primary);
+}
+.themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.settings .themes .themeChoice {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--sink);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  font-size: 0.88rem;
+}
+.settings .themes .chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.themeChoice > span:last-child {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+.sample {
+  height: 75px;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: 21% 1fr 24%;
+  grid-template-rows: 12px 1fr;
+  gap: 4px;
+  border-radius: 10px;
+  background: var(--base);
+}
+.sample i {
+  border-radius: 4px;
+  background: var(--pane);
+  border: 1px solid var(--track);
+}
+.sample i:first-child {
+  grid-column: 1/-1;
+  background: linear-gradient(
+    90deg,
+    var(--track) 15%,
+    var(--mark) 15% 24%,
+    var(--track) 24% 91%,
+    var(--mark) 91%
+  );
+}
+.sample i:nth-child(3) {
+  background:
+    repeating-linear-gradient(90deg, var(--track) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(0deg, var(--track) 0 1px, var(--pane) 1px 12px);
+}
+.sample i:nth-child(2) {
+  background: linear-gradient(
+    var(--pane) 22%,
+    var(--mark) 22% 37%,
+    var(--pane) 37%
+  );
+}
+@media (max-width: 960px) {
+  .settings header small {
+    display: none;
+  }
+  .settings .iconClose {
+    margin-inline-start: auto;
+  }
+  .settingsBody {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .settingsPane {
+    padding: 16px;
+  }
+}

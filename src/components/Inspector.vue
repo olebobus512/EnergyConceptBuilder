@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { placementMenu, inspectMenu, entityMenu } from "../menus";
 import { ref } from "vue";
 import {
   ui,
@@ -50,7 +51,10 @@ function toggleAsset(id: string) {
 </script>
 
 <template>
-  <div class="panel flexcol inspector">
+  <div
+    class="panel flexcol inspector"
+    @contextmenu="item ? placementMenu($event, item) : inspectMenu($event)"
+  >
     <div class="head">
       <Icon name="tune" />{{ t("Inspector") }}<span class="grow" /><button
         class="ghost"
@@ -178,7 +182,11 @@ function toggleAsset(id: string) {
         </details>
         <details id="Relationships">
           <summary>{{ t("Relationships") }} · {{ e.links.length }}</summary>
-          <div class="row" v-for="(l, i) in e.links">
+          <div
+            class="row"
+            v-for="(l, i) in e.links"
+            @contextmenu="get(l.target) && entityMenu($event, get(l.target)!)"
+          >
             <button class="grow clip" @click="select(l.target)">
               {{ l.kind }} · {{ target(l.target)?.label || "⚠" }}</button
             ><button @click="e.links.splice(i, 1)">
@@ -203,6 +211,7 @@ function toggleAsset(id: string) {
             class="link"
             v-for="l in incoming(e.id)"
             @click="select(l.from)"
+            @contextmenu="entityMenu($event, get(l.from)!)"
           >
             {{ get(l.from)?.name }}
           </button>
@@ -211,6 +220,7 @@ function toggleAsset(id: string) {
           <summary>{{ t("Assets") }}</summary>
           <div
             v-for="a in all.filter((x) => x.kind === 'Asset' && x.id !== e!.id)"
+            @contextmenu="entityMenu($event, a)"
           >
             <label class="row"
               ><input

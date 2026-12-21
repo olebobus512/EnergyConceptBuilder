@@ -1,90 +1,428 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { prefs as p, languages, palettes, t } from "../preferences";
+import {
+  computed,
+  ref,
+  reactive,
+  onBeforeUnmount,
+  watch,
+  onMounted,
+} from "vue";
+import {
+  prefs,
+  preview,
+  defaults,
+  languages,
+  palettes,
+  t,
+  type Preferences,
+} from "../preferences";
 import { ui, task, project } from "../store";
 import { engines } from "../types";
 import { api } from "../api";
-const page = ref(
-    ui.editor === "Rattle" ? "Rattle and Verification" : "General",
-  ),
+import { showMenu, command } from "../contextMenu";
+const p = reactive<Preferences>({ ...prefs, custom: [...prefs.custom] });
+preview.value = p;
+const initial = JSON.stringify(p);
+const dirty = computed(() => JSON.stringify(p) !== initial);
+const previous = document.activeElement as HTMLElement | null;
+const box = ref<HTMLElement>(),
+  searchBox = ref<HTMLInputElement>();
+onMounted(() => box.value?.focus());
+onBeforeUnmount(() => {
+  preview.value = undefined;
+  ui.settingsPage = "";
+  previous?.focus({ preventScroll: true });
+});
+function close() {
+  ui.dialog = "";
+}
+function save() {
+  Object.assign(prefs, p, { custom: [...p.custom] });
+  close();
+}
+const query = ref(""),
   result = ref("");
-const pageIcons = [
-  "settings",
-  "tune",
-  "leftPanel",
-  "edit",
-  "Category",
-  "save",
-  "play",
-  "menu",
-  "Object",
-  "Verification",
-  "Graph",
-  "Character",
-  "plus",
-  "help",
+type Section = {
+  id: string;
+  icon: string;
+  keys: (keyof Preferences)[];
+  terms?: string[];
+};
+const pages: Section[] = [
+  {
+    id: "General",
+    icon: "gear",
+    keys: ["language", "reopen", "recover"],
+    terms: [
+      "Language",
+      "Startup",
+      "Reopen last project",
+      "crash",
+      "сбой",
+      "восстановление",
+      ...languages,
+    ],
+  },
+  {
+    id: "Appearance",
+    icon: "palette",
+    keys: [
+      "theme",
+      "custom",
+      "glass",
+      "compact",
+      "motion",
+      "spot",
+      "blur",
+      "opacity",
+      "font",
+      "scale",
+    ],
+    terms: [
+      "Theme",
+      "Frosted glass",
+      "Compact",
+      "Cursor spotlight",
+      "Animations",
+      "Color",
+      "оформление",
+      ...Object.keys(palettes),
+    ],
+  },
+  {
+    id: "Workspace",
+    icon: "leftPanel",
+    keys: [
+      "left",
+      "right",
+      "bottom",
+      "console",
+      "consoleWidth",
+      "tree",
+      "browser",
+      "inspector",
+      "thumb",
+    ],
+    terms: ["Content", "Log", "Objects"],
+  },
+  {
+    id: "Editors",
+    icon: "edit",
+    keys: ["grid", "snap"],
+    terms: ["Map", "UI", "Snap to grid"],
+  },
+  { id: "Projects", icon: "Category", keys: [], terms: ["ecb", "Copy path"] },
+  {
+    id: "Files and Storage",
+    icon: "save",
+    keys: ["auto"],
+    terms: ["Autosave", "Save interval"],
+  },
+  {
+    id: "Performance",
+    icon: "speed",
+    keys: ["limit"],
+    terms: ["Undo", "Redo"],
+  },
+  {
+    id: "Shortcuts",
+    icon: "keyboard",
+    keys: [],
+    terms: ["Ctrl", "F2", "Delete", "клавиши"],
+  },
+  { id: "Engines", icon: "Object", keys: ["engine"], terms: engines },
+  {
+    id: "Rattle and Verification",
+    icon: "Verification",
+    keys: ["image"],
+    terms: ["Docker", "AnTT", "проверка"],
+  },
+  { id: "AI and MCP", icon: "Graph", keys: [], terms: ["stdio", "Read only"] },
+  {
+    id: "Collaboration",
+    icon: "Character",
+    keys: ["author"],
+    terms: ["Git", "Owner", "Assignee"],
+  },
+  { id: "Extensions", icon: "plugin", keys: [] },
+  { id: "About", icon: "info", keys: [], terms: ["Suharik", "Version"] },
 ];
-const pages = [
-  "General",
-  "Appearance",
-  "Workspace",
-  "Editors",
-  "Projects",
-  "Files and Storage",
-  "Performance",
-  "Shortcuts",
-  "Engines",
-  "Rattle and Verification",
-  "AI and MCP",
-  "Collaboration",
-  "Extensions",
-  "About",
-];
+const page = ref(
+  ui.settingsPage ||
+    (ui.editor === "Rattle" ? "Rattle and Verification" : "General"),
+);
+const title = (id: string) =>
+  p.language === "Русский"
+    ? t(
+        id === "General"
+          ? "General settings"
+          : id === "Appearance"
+            ? "Appearance settings"
+            : id,
+      )
+    : t(id);
+const filtered = computed(() =>
+  pages.filter((s) => {
+    const text = [title(s.id), s.id, t(s.id), ...s.keys, ...(s.terms || [])]
+      .map((v) => v + " " + t(v))
+      .join(" ")
+      .toLowerCase();
+    return query.value
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      .every((q) => text.includes(q));
+  }),
+);
+const active = computed(() => filtered.value.find((s) => s.id === page.value));
+watch(filtered, (list) => {
+  if (list.length && !list.some((v) => v.id === page.value))
+    page.value = list[0].id;
+});
+function reset(s: Section) {
+  for (const k of s.keys)
+    Object.assign(p, { [k]: structuredClone(defaults[k]) });
+  if (s.id === "Rattle and Verification") result.value = "";
+}
+function menu(ev: MouseEvent, s = active.value) {
+  showMenu(ev, s ? title(s.id) : t("Settings"), [
+    ...(s && s.id !== page.value
+      ? [command("Open section", "open", () => (page.value = s.id))]
+      : []),
+    command(
+      "Search settings…",
+      "search",
+      () => {
+        searchBox.value?.focus();
+        searchBox.value?.select();
+      },
+      false,
+      "Ctrl F",
+    ),
+    ...(s?.keys.length
+      ? [command("Reset section", "reset", () => reset(s))]
+      : []),
+    null,
+    command("Cancel", "close", close),
+    command("Save", "save", save, false, "Ctrl S"),
+  ]);
+}
+function keys(ev: KeyboardEvent) {
+  if (ev.ctrlKey && ev.code === "KeyS") {
+    ev.preventDefault();
+    ev.stopPropagation();
+    save();
+  }
+  if (ev.ctrlKey && ev.code === "KeyF") {
+    ev.preventDefault();
+    searchBox.value?.focus();
+    searchBox.value?.select();
+  }
+  if (ev.key === "Tab") {
+    const items = [
+      ...box.value!.querySelectorAll<HTMLElement>(
+        "input:not(:disabled),button:not(:disabled),select:not(:disabled),textarea:not(:disabled)",
+      ),
+    ].filter((i) => i.offsetWidth);
+    if (
+      ev.shiftKey &&
+      (document.activeElement === items[0] ||
+        document.activeElement === box.value)
+    ) {
+      ev.preventDefault();
+      items.at(-1)?.focus();
+    } else if (!ev.shiftKey && document.activeElement === items.at(-1)) {
+      ev.preventDefault();
+      items[0]?.focus();
+    }
+  }
+}
+const sliders = {
+  opacity: [45, 100],
+  blur: [0, 50],
+  font: [12, 18],
+  scale: [80, 130],
+};
+const switches = {
+  glass: "Frosted glass",
+  compact: "Compact",
+  motion: "Animations",
+  spot: "Cursor spotlight",
+};
+const panels = {
+  tree: "Objects",
+  browser: "Content",
+  inspector: "Inspector",
+  console: "Log",
+};
+const shortcuts = {
+  Save: "Ctrl S",
+  Undo: "Ctrl Z",
+  Redo: "Ctrl Y",
+  Search: "Ctrl K",
+  Duplicate: "Ctrl D",
+  Copy: "Ctrl C",
+  Paste: "Ctrl V",
+  Rename: "F2",
+  Delete: "Del",
+};
+const mcp = computed(
+  () =>
+    '"Energy Concept Builder.exe" --mcp "' +
+    (project.value ? ui.path : "project.ecb") +
+    '"',
+);
+const copied = ref(false);
+async function copy(value: string) {
+  await navigator.clipboard.writeText(value);
+  copied.value = true;
+  setTimeout(() => (copied.value = false), 1300);
+}
 </script>
 <template>
-  <div class="shade">
-    <section class="dialog settings">
-      <div class="row">
-        <h2>{{ t("Settings") }}</h2>
-        <span class="grow" /><button @click="ui.dialog = ''">
-          <Icon name="close" />
+  <div
+    class="shade settings-backdrop"
+    @pointerdown.self.left="close"
+    @contextmenu="menu($event)"
+  >
+    <section
+      class="settings"
+      ref="box"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="t('ECB Settings')"
+      tabindex="-1"
+      @keydown="keys"
+    >
+      <header>
+        <div class="settingsTitle">
+          <span><Icon name="gear" /></span>
+          <h2>{{ t("ECB Settings") }}</h2>
+        </div>
+        <label class="settingsSearch"
+          ><Icon name="search" :size="14" /><input
+            ref="searchBox"
+            type="search"
+            v-model="query"
+            :placeholder="t('Search settings…')"
+            :aria-label="t('Search settings…')"
+        /></label>
+        <small>Energy Concept Builder</small
+        ><button class="iconClose" :title="t('Close')" @click="close">
+          <Icon name="close" :size="15" />
         </button>
-      </div>
-      <div class="row grow" style="align-items: stretch">
-        <nav class="scroll">
+      </header>
+      <div class="settingsBody">
+        <nav :aria-label="t('Settings')">
           <button
-            v-for="(v, i) in pages"
-            :class="{ active: v === page }"
-            @click="page = v"
+            v-for="s in filtered"
+            :key="s.id"
+            :class="{ active: s.id === page }"
+            :aria-current="s.id === page ? 'page' : undefined"
+            @click="page = s.id"
+            @contextmenu="menu($event, s)"
           >
-            <Icon :name="pageIcons[i]" :size="16" />{{ t(v) }}
+            <Icon :name="s.icon" :size="16" />{{ title(s.id) }}
           </button>
         </nav>
-        <section class="scroll grow pad stack">
-          <h3>{{ t(page) }}</h3>
-          <template v-if="page === 'General'"
-            ><label
-              >{{ t("Language")
-              }}<select v-model="p.language">
-                <option v-for="v in languages">{{ v }}</option>
-              </select></label
-            ><label>{{ t("Owner") }}<input v-model="p.author" /></label
-          ></template>
-          <template v-if="page === 'Appearance'"
-            ><div class="row wrap swatches">
+        <div v-if="!active" class="empty">
+          {{ t("No matching settings")
+          }}<button @click="query = ''">{{ t("Clear filter") }}</button>
+        </div>
+        <main v-else :key="page" class="settingsPane">
+          <div class="sectionHead">
+            <h3>{{ title(page) }}</h3>
+            <button
+              v-if="active.keys.length"
+              class="sectionReset"
+              @click="reset(active)"
+            >
+              <Icon name="reset" :size="14" />{{ t("Reset section") }}
+            </button>
+          </div>
+          <template v-if="page === 'General'">
+            <div class="optionGroup">
+              <h4>{{ t("Language") }}</h4>
+              <div class="connected wrap">
+                <button
+                  v-for="lang in languages"
+                  :key="lang"
+                  :class="{ active: p.language === lang }"
+                  :aria-pressed="p.language === lang"
+                  @click="p.language = lang"
+                >
+                  {{ lang }}
+                </button>
+              </div>
+            </div>
+            <div class="optionGroup">
+              <h4>{{ t("Startup") }}</h4>
+              <div class="connected wrap">
+                <button
+                  v-for="v in [false, true]"
+                  :class="{ active: p.reopen === v }"
+                  :aria-pressed="p.reopen === v"
+                  @click="p.reopen = v"
+                >
+                  {{ t(v ? "Reopen last project" : "Project Manager") }}
+                </button>
+              </div>
+            </div>
+            <label class="optionLine"
+              >{{ t("Offer to reopen the last saved project after a crash")
+              }}<input type="checkbox" v-model="p.recover"
+            /></label>
+            <div class="noteRow">
+              <div>
+                <strong>{{ t("Autosave") }}</strong
+                ><small>{{
+                  p.auto
+                    ? t("Save interval") + " · " + p.auto + " " + t("seconds")
+                    : t("Off")
+                }}</small>
+              </div>
               <button
-                v-for="v in [...Object.keys(palettes), 'Custom']"
-                :class="{ active: p.theme === v }"
-                @click="p.theme = v"
+                @click="
+                  query = '';
+                  page = 'Files and Storage';
+                "
               >
-                <i :style="{ background: (palettes[v] || p.custom)[5] }" />{{
-                  v
-                }}
+                <Icon name="save" :size="14" />{{ t("Files and Storage") }}
               </button>
+            </div>
+          </template>
+          <template v-if="page === 'Appearance'">
+            <div class="optionGroup">
+              <h4>{{ t("Theme") }}</h4>
+              <div class="themes">
+                <button
+                  v-for="name in [...Object.keys(palettes), 'Custom']"
+                  :key="name"
+                  class="themeChoice"
+                  :class="{ chosen: p.theme === name }"
+                  @click="p.theme = name"
+                  :aria-pressed="p.theme === name"
+                >
+                  <span
+                    class="sample"
+                    :style="{
+                      '--base': (palettes[name] || p.custom)[0],
+                      '--pane': (palettes[name] || p.custom)[1],
+                      '--track': (palettes[name] || p.custom)[2],
+                      '--mark': (palettes[name] || p.custom)[5],
+                    }"
+                    ><i /><i /><i /><i /></span
+                  ><span
+                    >{{ name }}
+                    <Icon v-if="p.theme === name" name="check" :size="15"
+                  /></span>
+                </button>
+              </div>
             </div>
             <div v-if="p.theme === 'Custom'" class="form">
               <label
-                v-for="(v, i) in [
+                class="optionLine"
+                v-for="(key, i) in [
                   'Background',
                   'Panel',
                   'Bar',
@@ -92,94 +430,84 @@ const pages = [
                   'Text',
                   'Accent',
                 ]"
-                >{{ t(v) }}<input type="color" v-model="p.custom[i]"
+                >{{ t(key) }}<input type="color" v-model="p.custom[i]"
               /></label>
             </div>
-            <label
-              class="row"
-              v-for="k in ['glass', 'compact', 'motion', 'spot'] as const"
-              ><input type="checkbox" v-model="p[k]" />{{
-                t(
-                  {
-                    glass: "Frosted glass",
-                    compact: "Compact",
-                    motion: "Animations",
-                    spot: "Cursor spotlight",
-                  }[k],
-                )
-              }}</label
-            >
-            <label
-              class="row"
-              v-for="k in ['opacity', 'blur', 'font', 'scale'] as const"
-              >{{ t(k) }} · {{ p[k] }}<span class="grow" /><input
-                v-model.number="p[k]"
+            <label class="optionLine" v-for="(name, k) in switches"
+              >{{ t(name) }}<input type="checkbox" v-model="p[k]"
+            /></label>
+            <label class="optionLine" v-for="(range, k) in sliders"
+              >{{ t(k)
+              }}<span
+                >{{ p[k]
+                }}{{ k === "opacity" || k === "scale" ? "%" : " px" }}</span
+              ><input
                 type="range"
-                :min="{ opacity: 45, blur: 0, font: 12, scale: 80 }[k]"
-                :max="
-                  { opacity: 100, blur: 50, font: 18, scale: 130 }[k]
-                " /></label
-          ></template>
+                :min="range[0]"
+                :max="range[1]"
+                :disabled="!p.glass && (k === 'opacity' || k === 'blur')"
+                v-model.number="p[k]"
+            /></label>
+          </template>
           <template v-if="page === 'Workspace'"
-            ><label
-              class="row"
-              v-for="k in ['tree', 'inspector', 'browser'] as const"
-              ><input type="checkbox" v-model="p[k]" />{{ t(k) }}</label
-            ><button
-              @click="
-                Object.assign(p, {
-                  left: 250,
-                  right: 298,
-                  bottom: 202,
-                  console: true,
-                  consoleWidth: 360,
-                  tree: true,
-                  inspector: true,
-                  browser: true,
-                })
-              "
-            >
-              {{ t("Reset") }}
-            </button></template
-          >
+            ><label v-for="(name, k) in panels" class="optionLine"
+              >{{ t(name) }}<input type="checkbox" v-model="p[k]" /></label
+            ><label class="optionLine"
+              >{{ t("Grid view") }}<span>{{ p.thumb }} px</span
+              ><input
+                type="range"
+                min="50"
+                max="140"
+                v-model.number="p.thumb" /></label
+          ></template>
           <template v-if="page === 'Editors'"
-            ><label class="row"
-              ><input type="checkbox" v-model="p.snap" />{{
-                t("Snap to grid")
-              }}</label
-            ><label
-              >{{ t("Grid")
-              }}<select v-model="p.grid">
-                <option v-for="n in [1, 5, 10, 20, 32, 50, 100]" :value="n">
+            ><label class="optionLine"
+              >{{ t("Snap to grid") }}<input type="checkbox" v-model="p.snap"
+            /></label>
+            <div class="optionGroup">
+              <h4>{{ t("Grid") }}</h4>
+              <div class="connected wrap">
+                <button
+                  v-for="n in [1, 5, 10, 20, 32, 50, 100]"
+                  :class="{ active: p.grid === n }"
+                  @click="p.grid = n"
+                >
                   {{ n }}
-                </option>
-              </select></label
-            ></template
+                </button>
+              </div>
+            </div></template
           >
-          <template v-if="page === 'Projects'"
-            ><p>{{ ui.path || "*.ecb" }}</p>
-            <small>Schema 1 · UTF-8 JSON</small></template
-          >
-          <label v-if="page === 'Files and Storage'"
-            >{{ t("Autosave") }} · s<select v-model="p.auto">
-              <option v-for="v in [0, 10, 30, 60, 120]" :value="v">
-                {{ v || "Off" }}
-              </option>
-            </select></label
-          >
-          <label v-if="page === 'Performance'"
-            >{{ t("Undo") }} · {{ p.limit
-            }}<input type="range" min="5" max="100" v-model.number="p.limit"
+          <div class="noteRow" v-if="page === 'Projects'">
+            <div>
+              <strong>{{ project?.meta.name || "*.ecb" }}</strong
+              ><small>{{ ui.path || "Schema 1 · UTF-8 JSON" }}</small>
+            </div>
+            <button v-if="project" @click="task(() => copy(ui.path))">
+              {{ t(copied ? "Copied" : "Copy path") }}
+            </button>
+          </div>
+          <div v-if="page === 'Files and Storage'" class="optionGroup">
+            <h4>{{ t("Autosave") }}</h4>
+            <div class="connected wrap">
+              <button
+                v-for="n in [0, 10, 30, 60, 120]"
+                :class="{ active: p.auto === n }"
+                @click="p.auto = n"
+              >
+                {{ n ? n + " " + t("seconds") : t("Off") }}
+              </button>
+            </div>
+          </div>
+          <label v-if="page === 'Performance'" class="optionLine"
+            >{{ t("Undo") }}<span>{{ p.limit }}</span
+            ><input type="range" v-model.number="p.limit" min="5" max="100"
           /></label>
-          <pre v-if="page === 'Shortcuts'">
-Ctrl S     Save
-Ctrl Z     Undo
-Ctrl Y     Redo
-Ctrl K     Search
-Ctrl D     Duplicate
-F2         Rename
-Delete     Delete</pre>
-          <label v-if="page === 'Engines'"
+          <template v-if="page === 'Shortcuts'"
+            ><div v-for="(key, name) in shortcuts" class="optionLine">
+              {{ t(name) }}<kbd>{{ key }}</kbd>
+            </div></template
+          >
+          <label class="optionLine" v-if="page === 'Engines'"
             >{{ t("Engine")
             }}<select v-model="p.engine">
               <option v-for="v in engines">{{ v }}</option>
@@ -188,13 +516,16 @@ Delete     Delete</pre>
           <template v-if="page === 'Rattle and Verification'"
             ><p>Linux x86-64 · Docker Desktop · Rattle 3237c149</p>
             <label
-              >Trusted local image ID<input
+              >{{ t("Trusted local image ID")
+              }}<input
                 v-model.trim="p.image"
-                placeholder="sha256:…" /></label
-            ><button
+                placeholder="sha256:…"
+                @input="result = ''"
+            /></label>
+            <button
               @click="task(async () => (result = await api.probe(p.image)))"
             >
-              Check Docker image
+              {{ t("Check Docker image") }}
             </button>
             <pre>{{ result }}</pre>
             <small
@@ -203,22 +534,37 @@ Delete     Delete</pre>
             ></template
           >
           <template v-if="page === 'AI and MCP'"
-            ><p>Read-only · stdio</p>
-            <pre>
-"Energy Concept Builder.exe" --mcp "{{
-                project ? ui.path : "project.ecb"
-              }}"</pre>
-          </template>
-          <p v-if="page === 'Collaboration'">
-            Git · .ecb-cache/history · {{ p.author }}
-          </p>
-          <p v-if="page === 'Extensions'">0 · Built-in editors only</p>
-          <p v-if="page === 'About'">
-            Energy Concept Builder 0.1.0<br />Energy Project by Suharik
-            Studios<br /><br />Design the game before you build it.
-          </p>
-        </section>
+            ><div class="noteRow">
+              <div>
+                <strong>{{ t("Read only") }} · stdio</strong>
+                <pre>{{ mcp }}</pre>
+              </div>
+              <button @click="task(() => copy(mcp))">
+                {{ t(copied ? "Copied" : "Copy") }}
+              </button>
+            </div></template
+          >
+          <template v-if="page === 'Collaboration'"
+            ><label>{{ t("Assignee") }}<input v-model="p.author" /></label
+            ><small>Git · .ecb-cache/history</small></template
+          >
+          <p v-if="page === 'Extensions'">{{ t("Built-in editors only") }}</p>
+          <div v-if="page === 'About'" class="noteRow">
+            <img src="/mark.svg" width="48" />
+            <div>
+              <strong>Energy Concept Builder 0.1.0</strong
+              ><small>Energy Project by Suharik Studios</small>
+            </div>
+            <span>Design the game before you build it.</span>
+          </div>
+        </main>
       </div>
+      <footer>
+        <span>{{ t(dirty ? "Unsaved changes" : "ECB Settings") }}</span
+        ><button @click="close">{{ t("Cancel") }}</button
+        ><button class="primary" @click="save">{{ t("Save") }}</button>
+      </footer>
     </section>
   </div>
 </template>
+<style scoped src="./settings.css"></style>

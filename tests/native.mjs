@@ -13,6 +13,22 @@ try {
   await page.screenshot({ path: "test-results/native.png" });
   await page.locator(".placement").first().waitFor();
   assert.equal(await page.locator(".placement").count(), 3);
+  await page.locator(".menuBar > button.ghost").last().click();
+  const dialog = page.locator(".settings");
+  await dialog.waitFor();
+  await dialog.getByText("Русский", { exact: true }).click();
+  await page.waitForTimeout(300);
+  await dialog.screenshot({ path: "test-results/native-settings.png" });
+  await dialog.locator("footer .primary").click();
+  await page
+    .locator(".placement")
+    .filter({ hasText: "Shop" })
+    .first()
+    .click({ button: "right" });
+  await page.locator(".ctx").waitFor();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: "test-results/native-menu.png" });
+  await page.keyboard.press("Escape");
   await page.locator(".treeRow").filter({ hasText: "Balance" }).click();
   await page
     .locator(".sheet button")

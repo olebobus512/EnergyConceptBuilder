@@ -13,6 +13,7 @@ import {
 import { prefs } from "./preferences";
 export const ui = reactive({
   dialog: "",
+  settingsPage: "",
   error: "",
   busy: false,
   path: "",
@@ -162,6 +163,23 @@ export function redo() {
     restore(s);
   }
 }
+export function settings(page = "General") {
+  ui.settingsPage = page;
+  ui.dialog = "settings";
+}
+export function markClosed() {
+  if (localStorage.getItem("ecb.open") === ui.path)
+    localStorage.removeItem("ecb.open");
+}
+watch(
+  () => ui.path,
+  (path, old) => {
+    if (path) localStorage.setItem("ecb.open", path);
+    else if (localStorage.getItem("ecb.open") === old)
+      localStorage.removeItem("ecb.open");
+  },
+  { flush: "sync" },
+);
 export function load(result: Opened) {
   copied = [];
   hasCopy.value = false;
@@ -297,7 +315,7 @@ export function copy() {
   );
   hasCopy.value = !!copied.length;
 }
-export function paste() {
+export function paste(parent?: string | null) {
   const map = new Map<string, string>();
   for (const e of copied)
     for (const f of [e, ...e.fields, ...e.rules, ...e.items])
@@ -309,6 +327,8 @@ export function paste() {
   for (const e of list) {
     e.name += " · Copy";
     e.created = e.modified = Date.now();
+    if (parent !== undefined && !list.some((c) => c.id === e.parent))
+      e.parent = parent;
     if (!get(e.parent) && !list.some((c) => c.id === e.parent)) e.parent = null;
     all.value.push(e);
   }

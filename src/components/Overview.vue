@@ -13,6 +13,7 @@ import {
 import { groups } from "../types";
 import { t } from "../preferences";
 import Description from "./Description.vue";
+import { entityMenu } from "../menus";
 import Fields from "./Fields.vue";
 </script>
 <template>
@@ -28,7 +29,12 @@ import Fields from "./Fields.vue";
     <div class="row wrap">
       <button class="soft" @click="ui.editor = 'Graph'">
         <Icon name="Graph" />{{ t("Graph") }}</button
-      ><button class="link" v-for="l in incoming(e.id)" @click="select(l.from)">
+      ><button
+        class="link"
+        v-for="l in incoming(e.id)"
+        @click="select(l.from)"
+        @contextmenu="entityMenu($event, get(l.from)!)"
+      >
         ← {{ get(l.from)?.name }}
       </button>
     </div>
@@ -36,6 +42,7 @@ import Fields from "./Fields.vue";
       <button
         v-for="v in all.filter((x) => x.parent === e!.id)"
         @click="select(v.id)"
+        @contextmenu="entityMenu($event, v)"
       >
         <Icon :name="v.kind" />{{ v.name }}
       </button>

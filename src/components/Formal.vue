@@ -13,6 +13,8 @@ import {
   fail,
   log,
 } from "../store";
+import { command as c, showMenu, clipboard } from "../contextMenu";
+import { settings } from "../store";
 import { prefs, t } from "../preferences";
 const lang = ref("Rattle"),
   scope = ref("Object"),
@@ -74,9 +76,36 @@ function jump(line: string) {
     el.setSelectionRange(n, n + 1);
   }, 10);
 }
+function menu(ev: MouseEvent) {
+  showMenu(ev, lang.value, [
+    c("Rattle", "Rattle", () => (lang.value = "Rattle")),
+    c("AnTT", "Rattle", () => (lang.value = "AnTT")),
+    c(
+      "Copy all",
+      "copy",
+      () => clipboard(code.value?.value || ""),
+      !code.value?.value,
+    ),
+    null,
+    ui.checking
+      ? c("Cancel", "close", () => {
+          cancel = true;
+          return api.cancel();
+        })
+      : c(
+          "Check",
+          "Verification",
+          run,
+          scope.value === "Object" && !e.value?.rt && !e.value?.antt,
+        ),
+    c("Rattle and Verification", "settings", () =>
+      settings("Rattle and Verification"),
+    ),
+  ]);
+}
 </script>
 <template>
-  <div v-if="e" class="scroll sheet">
+  <div v-if="e" class="scroll sheet" @contextmenu="menu">
     <div class="row wrap">
       <div class="connected">
         <button

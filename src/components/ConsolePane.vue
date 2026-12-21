@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { logMenu } from "../menus";
 import { computed, ref } from "vue";
 import { ui, fail } from "../store";
 import { prefs, t } from "../preferences";
@@ -15,19 +16,28 @@ async function copy() {
 }
 </script>
 <template>
-  <aside class="console panel flexcol">
+  <aside
+    class="console panel flexcol"
+    @contextmenu="logMenu($event, undefined, lines)"
+  >
     <div class="toolbar">
-      <span class="logLabel">{{ t("Log") }}</span
-      ><span class="grow" />
+      <span class="logLabel">{{ t("Log") }}</span><span class="grow" />
       <div class="connected">
         <button :disabled="!ui.logs.length" @click="ui.logs = []">
-          {{ t("Clear") }}</button
-        ><button :disabled="!lines.length" @click="copy">{{ t("Copy") }}</button
+          {{ t("Clear") }}</button><button
+          :disabled="!lines.length"
+          @click="copy"
+        >
+          {{ t("Copy") }}</button
         ><button @click="prefs.console = false">{{ t("Hide") }}</button>
       </div>
     </div>
     <div class="scroll grow pad">
-      <div v-for="line in lines" class="logLine">
+      <div
+        v-for="line in lines"
+        class="logLine"
+        @contextmenu="logMenu($event, line, lines)"
+      >
         <span>›</span>
         <pre>{{ line }}</pre>
       </div>

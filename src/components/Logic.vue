@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { current as e, task, ui, panel, log, boundary } from "../store";
-import { uid } from "../types";
+import { command as c, showMenu, clipboard } from "../contextMenu";
+import { uid, type Rule } from "../types";
 import { api } from "../api";
 import { t } from "../preferences";
 import Description from "./Description.vue";
@@ -40,9 +41,52 @@ function add() {
     description: "",
   });
 }
+function simulate(event: string) {
+  task(async () => {
+    log(await api.simulate(e.value!, event));
+    panel("Output");
+  });
+}
+function menu(ev: MouseEvent, r?: Rule) {
+  const entity = e.value!;
+  showMenu(ev, r?.name || t("Logic"), [
+    c("New rule", "plus", add),
+    ...(r
+      ? [
+          c("Simulate", "play", () => simulate(r.event)),
+          c("Copy link", "link", () => clipboard("[[" + r.id + "]]")),
+          c("Duplicate", "duplicate", () => {
+            boundary();
+            entity.rules.push({
+              ...r,
+              id: uid(),
+              name: r.name + " · " + t("Copy"),
+            });
+          }),
+        ]
+      : []),
+    c("Rattle", "Rattle", () => (ui.editor = "Rattle")),
+    ...(r
+      ? [
+          null,
+          c(
+            "Delete",
+            "delete",
+            () => {
+              boundary();
+              entity.rules.splice(entity.rules.indexOf(r), 1);
+            },
+            false,
+            "",
+            true,
+          ),
+        ]
+      : []),
+  ]);
+}
 </script>
 <template>
-  <article v-if="e" class="sheet scroll">
+  <article @contextmenu="menu($event)" v-if="e" class="sheet scroll">
     <div class="row">
       <h2>{{ e.name }} / {{ t("Logic") }}</h2>
       <span class="grow" /><button class="soft" @click="add">
@@ -52,6 +96,7 @@ function add() {
     <Description small v-model="e.description" />
     <section
       class="field stack"
+      @contextmenu="menu($event, r)"
       v-for="(r, i) in e.rules"
       :id="r.id"
       :key="r.id"
@@ -120,14 +165,7 @@ function add() {
         >
       </div>
       <Description small v-model="r.description" />
-      <button
-        @click="
-          task(async () => {
-            log(await api.simulate(e!, r.event));
-            panel('Output');
-          })
-        "
-      >
+      <button @click="simulate(r.event)">
         <Icon name="play" />{{ t("Simulate") }} · {{ r.event }}
       </button>
     </section>

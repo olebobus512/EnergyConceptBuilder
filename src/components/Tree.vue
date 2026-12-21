@@ -1,23 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import {
-  all,
-  ui,
-  analysis,
-  create,
-  select,
-  reparent,
-  highlight,
-  copy,
-  paste,
-  hasCopy,
-  get,
-} from "../store";
+import { all, ui, analysis, create, select, reparent, get } from "../store";
+import { entityMenu, treeActions } from "../menus";
+import { command as c, showMenu } from "../contextMenu";
 import { prefs, t } from "../preferences";
 import type { Entity } from "../types";
 const folded = ref(new Set<string>()),
-  only = ref(false),
-  menu = ref<{ x: number; y: number }>();
+  only = ref(false);
 const rows = computed(() => {
   const q = ui.search.toLowerCase(),
     out: { e: Entity; d: number }[] = [];
@@ -63,20 +52,36 @@ function pick(e: Entity, ev: MouseEvent) {
   } else select(e.id);
 }
 function context(e: Entity, ev: MouseEvent) {
-  if (!ui.selected.includes(e.id)) select(e.id);
-  menu.value = {
-    x: Math.min(
-      ev.clientX / (prefs.scale / 100),
-      innerWidth / (prefs.scale / 100) - 210,
+  entityMenu(
+    ev,
+    e,
+    e.kind === "Category"
+      ? [
+          c(folded.value.has(e.id) ? "Expand" : "Collapse", "Category", () =>
+            folded.value.has(e.id)
+              ? folded.value.delete(e.id)
+              : folded.value.add(e.id),
+          ),
+        ]
+      : [],
+    true,
+  );
+}
+function background(ev: MouseEvent) {
+  showMenu(ev, t("Objects"), [
+    ...treeActions(null),
+    null,
+    c("Expand all", "expand", () => folded.value.clear()),
+    c(
+      "Collapse all",
+      "collapse",
+      () =>
+        (folded.value = new Set(
+          all.value.filter((e) => e.kind === "Category").map((e) => e.id),
+        )),
     ),
-    y: Math.max(
-      4,
-      Math.min(
-        ev.clientY / (prefs.scale / 100),
-        innerHeight / (prefs.scale / 100) - 330,
-      ),
-    ),
-  };
+    c("Close panel", "hide", () => (prefs.tree = false)),
+  ]);
 }
 function drag(e: Entity, ev: DragEvent) {
   if (!ui.selected.includes(e.id)) ui.selected = [e.id];
@@ -85,20 +90,13 @@ function drag(e: Entity, ev: DragEvent) {
 function drop(ev: DragEvent, parent: string | null) {
   if (ev.dataTransfer?.getData("text/ecb")) reparent(ui.selected, parent);
 }
-function focusName() {
-  setTimeout(
-    () =>
-      document.querySelector<HTMLInputElement>("#General input.grow")?.select(),
-    100,
-  );
-}
 function into() {
   const e = get(ui.active);
   return e?.kind === "Category" ? e.id : e?.parent || null;
 }
 </script>
 <template>
-  <div class="panel flexcol tree">
+  <div class="panel flexcol tree" @contextmenu="background">
     <div class="head">
       {{ t("Objects") }}<small>{{ all.length }}</small
       ><span class="grow" /><button
@@ -169,39 +167,5 @@ function into() {
         /><i class="status" :class="e.status" />
       </button>
     </div>
-    <Teleport to="body"
-      ><div
-        class="dismiss"
-        v-if="menu"
-        @click="menu = undefined"
-        @contextmenu.prevent="menu = undefined"
-      >
-        <div class="popup" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
-          <button @click="create('Object', into())">{{ t("Object") }} +</button
-          ><button @click="create('Category', into())">
-            {{ t("Category") }} +</button
-          ><button
-            @click="
-              ui.item = '';
-              highlight('General');
-              focusName();
-            "
-          >
-            {{ t("Rename") }}</button
-          ><button @click="copy">{{ t("Copy") }}</button
-          ><button :disabled="!hasCopy" @click="paste">{{ t("Paste") }}</button
-          ><button
-            @click="
-              copy();
-              paste();
-            "
-          >
-            {{ t("Duplicate") }}</button
-          ><button class="danger" @click="ui.dialog = 'delete'">
-            {{ t("Delete") }}
-          </button>
-        </div>
-      </div></Teleport
-    >
   </div>
 </template>

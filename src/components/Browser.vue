@@ -13,6 +13,8 @@ import {
   create,
 } from "../store";
 import { prefs, t } from "../preferences";
+import { browserMenu, entityMenu, logMenu } from "../menus";
+import { command as c, showMenu, clipboard } from "../contextMenu";
 import Media from "./Media.vue";
 const search = ref(""),
   list = ref(false),
@@ -27,9 +29,23 @@ const filtered = computed(() =>
       a.file.endsWith(filter.value),
   ),
 );
+function context(ev: MouseEvent) {
+  if (ui.tab === "Output") logMenu(ev);
+  else
+    browserMenu(
+      ev,
+      list.value,
+      () => (list.value = !list.value),
+      () => {
+        filter.value = "";
+        folder.value = "";
+        search.value = "";
+      },
+    );
+}
 </script>
 <template>
-  <div class="panel flexcol dock">
+  <div class="panel flexcol dock" @contextmenu="context">
     <div class="toolbar wrap">
       <div class="connected">
         <button
@@ -88,6 +104,7 @@ const filtered = computed(() =>
         v-for="a in filtered"
         :key="a.id"
         class="tile"
+        @contextmenu="entityMenu($event, a)"
         :style="
           list
             ? {}
@@ -117,6 +134,15 @@ const filtered = computed(() =>
     <div v-else-if="ui.tab === 'Problems'" class="scroll pad">
       <button
         v-for="i in analysis.issues"
+        @contextmenu="
+          showMenu($event, t('Problems'), [
+            c('Open', 'go', () => {
+              select(i.id);
+              highlight(i.field);
+            }),
+            c('Copy message', 'copy', () => clipboard(i.message)),
+          ])
+        "
         class="line"
         @click="
           select(i.id);
@@ -130,12 +156,19 @@ const filtered = computed(() =>
       ><small v-if="!analysis.issues.length">0 · {{ t("Problems") }}</small>
     </div>
     <div v-else-if="ui.tab === 'Output'" class="scroll pad">
-      <pre v-for="line in ui.logs">{{ line }}</pre>
+      <pre v-for="line in ui.logs" @contextmenu="logMenu($event, line)">{{
+        line
+      }}</pre>
     </div>
     <div v-else class="scroll pad">
       <button
         class="line"
         v-for="e in all.filter((e) => e.rt || e.antt)"
+        @contextmenu="
+          entityMenu($event, e, [
+            c('Rattle', 'Rattle', () => select(e.id, 'Rattle')),
+          ])
+        "
         @click="select(e.id, 'Rattle')"
       >
         {{ e.name }} ·

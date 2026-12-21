@@ -1,10 +1,15 @@
+<script lang="ts">
+let started = false;
+</script>
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from "vue";
 import { api } from "../api";
 import { prefs, t } from "../preferences";
 import { engines, emptyMeta, type Recent } from "../types";
-import { task, ui, load } from "../store";
+import { command as c, showMenu, clipboard } from "../contextMenu";
+import { task, ui, load, settings } from "../store";
 import Blueprint from "./Blueprint.vue";
+const recovery = ref<Recent>();
 const recents = ref<Recent[]>([]),
   search = ref(""),
   base = ref(""),
@@ -17,10 +22,24 @@ const filtered = computed(() =>
   ),
 );
 onMounted(async () => {
+  const firstLaunch = !started;
+  started = true;
   try {
     const result = await api.startup();
     if (result) load(result);
-    else recents.value = await api.recent();
+    else {
+      recents.value = await api.recent();
+      if (firstLaunch) {
+        const interrupted = localStorage.getItem("ecb.open");
+        if (interrupted) localStorage.removeItem("ecb.open");
+        const last = recents.value[0];
+        recovery.value = prefs.recover
+          ? recents.value.find((r) => r.path === interrupted)
+          : undefined;
+        if (recovery.value) ui.dialog = "recovery";
+        else if (last && prefs.reopen) open(last.path);
+      }
+    }
   } catch (e) {
     ui.error = String(e);
     recents.value = await api.recent();
@@ -50,6 +69,36 @@ function start(demo = false) {
   profile();
   ui.dialog = "new";
 }
+function menu(ev: MouseEvent, r?: Recent) {
+  if (ui.dialog) return;
+  showMenu(ev, r?.meta.name || t("Project Manager"), [
+    ...(r
+      ? [
+          c("Open", "open", () => open(r.path)),
+          c("Open a copy", "duplicate", () => open(r.path, true)),
+          c("Copy path", "copy", () => clipboard(r.path)),
+          null,
+        ]
+      : []),
+    c("New project", "plus", () => start()),
+    c("Open project", "open", () => open()),
+    c("Concept Demo", "Map", () => start(true)),
+    c("Import", "import", () => open(undefined, true)),
+    null,
+    c("Settings", "settings", () => settings()),
+  ]);
+}
+function newMenu(ev: MouseEvent) {
+  showMenu(ev, t("New project"), [
+    c("Choose folder", "open", () =>
+      task(async () => (base.value = (await api.folder()) || base.value)),
+    ),
+    c("Copy path", "copy", () => clipboard(base.value), !base.value),
+    c("Create", "plus", submit, !meta.name || !base.value),
+    null,
+    c("Cancel", "close", () => (ui.dialog = "")),
+  ]);
+}
 function profile() {
   meta.units =
     meta.engine === "Unreal Engine"
@@ -67,7 +116,24 @@ function submit() {
 const inputs = ["genre", "platforms"] as const;
 </script>
 <template>
-  <div class="manager">
+  <div class="manager" @contextmenu="menu($event)">
+    <div class="shade" v-if="ui.dialog === 'recovery' && recovery">
+      <section class="dialog narrow stack">
+        <h2>{{ t("Reopen saved project?") }}</h2>
+        <strong>{{ recovery.meta.name }}</strong><small
+          >{{ t("Last saved version") }} ·
+          {{ new Date(recovery.modified).toLocaleString() }}</small
+        >
+        <div class="actions">
+          <button @click="ui.dialog = ''">{{ t("Cancel") }}</button><button
+            class="primary"
+            @click="open(recovery.path)"
+          >
+            {{ t("Open") }}
+          </button>
+        </div>
+      </section>
+    </div>
     <header class="row">
       <img src="/mark.svg" width="24" /><b>Energy Concept Builder</b
       ><span class="muted">/</span><span>{{ t("Project Manager") }}</span
@@ -110,6 +176,7 @@ const inputs = ["genre", "platforms"] as const;
           :key="r.path"
           @click="open(r.path)"
           class="projectRow"
+          @contextmenu="menu($event, r)"
         >
           <span class="cover"
             ><img
@@ -148,7 +215,7 @@ const inputs = ["genre", "platforms"] as const;
       Energy Project by Suharik Studios<span class="grow" />ECB &nbsp; 0.1.0
     </footer>
     <div v-if="ui.dialog === 'new'" class="shade">
-      <form class="dialog" @submit.prevent="submit">
+      <form @contextmenu="newMenu" class="dialog" @submit.prevent="submit">
         <h2>{{ t("New project") }}</h2>
         <div class="form">
           <label

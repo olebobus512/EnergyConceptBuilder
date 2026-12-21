@@ -12,6 +12,8 @@ import {
 } from "../store";
 import { prefs, t } from "../preferences";
 import { uid, type Item } from "../types";
+import { placementMenu } from "../menus";
+import { command as c, showMenu } from "../contextMenu";
 import Media from "./Media.vue";
 defineProps<{ unit: string }>();
 const isUi = computed(() => e.value?.kind === "UI");
@@ -142,7 +144,7 @@ function add(ev?: MouseEvent, id = source.value) {
 let drag:
   { a: number; b: number; x: number; y: number; item?: Item } | undefined;
 function down(ev: PointerEvent, item?: Item) {
-  if (preview.value && item) return;
+  if (ev.button !== 0 || (preview.value && item)) return;
   const [a, b] = point(ev);
   boundary();
   ui.item = item?.id || "";
@@ -175,6 +177,69 @@ function shift(delta: number) {
   if (i < 0) return;
   boundary();
   arr.splice(Math.max(i + delta, 0), 0, ...arr.splice(i, 1));
+}
+let copied: Item | undefined;
+function instanceMenu(ev: MouseEvent, item: Item) {
+  if (preview.value) return stageMenu(ev);
+  placementMenu(ev, item, () => {
+    copied = { ...item, properties: { ...item.properties } };
+  });
+}
+function stageMenu(ev: MouseEvent) {
+  const addType = (type: string) => {
+    tool.value = type;
+    add(ev, "");
+  };
+  const [a, b] = point(ev);
+  const sourceItem = copied;
+  const entries = preview.value
+    ? []
+    : [
+        ...(sourceItem
+          ? [
+              c("Paste here", "paste", () =>
+                place({
+                  ...sourceItem,
+                  properties: { ...sourceItem.properties },
+                  id: uid(),
+                  x: snap((a - x.value) / zoom.value - sourceItem.w / 2),
+                  y: snap((b - y.value) / zoom.value - sourceItem.h / 2),
+                }),
+              ),
+            ]
+          : []),
+        c(
+          "Add here",
+          "pin",
+          () => add(ev),
+          tool.value === "Instance" &&
+            !get(source.value) &&
+            !all.value.some((v) => v.kind === "Object"),
+        ),
+        ...(isUi.value
+          ? ["Button", "Text", "Container"]
+          : ["Zone", "Spawn", "Text"]
+        ).map((v) => c(v, "plus", () => addType(v))),
+        null,
+        c(
+          "Snap to grid",
+          prefs.snap ? "check" : "grid",
+          () => (prefs.snap = !prefs.snap),
+        ),
+      ];
+  showMenu(ev, t(isUi.value ? "UI" : "Map"), [
+    ...entries,
+    c("Fit", "fit", fit),
+    ...(isUi.value
+      ? [
+          c(
+            "Preview",
+            preview.value ? "check" : "play",
+            () => (preview.value = !preview.value),
+          ),
+        ]
+      : []),
+  ]);
 }
 </script>
 <template>
@@ -218,6 +283,7 @@ function shift(delta: number) {
     </div>
     <div
       class="stage grow"
+      @contextmenu="stageMenu"
       @pointerleave="pointer = []"
       dir="ltr"
       ref="stage"
@@ -253,6 +319,7 @@ function shift(delta: number) {
           v-show="view === 'All' || i.layer === view"
           :key="i.id"
           class="placement"
+          @contextmenu="instanceMenu($event, i)"
           :class="[i.kind, { chosen: ui.item === i.id && !preview }]"
           :style="{
             left: i.x + 'px',
